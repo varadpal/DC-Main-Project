@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSDS — Live Dashboard</title>
+<style>
+:root {
+  --bg: #080c18;
+  --bg2: #0c1120;
+  --bg3: #111827;
+  --bg4: #161f33;
+  --cyan: #00e5ff;
+  --green: #00e5a0;
+  --pink: #ff2d78;
+  --yellow: #ffc107;
+  --purple: #a855f7;
+  --orange: #ff8c00;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --border: rgba(255,255,255,0.07);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  display: flex; flex-direction: column;
+}
+
+/* ── Top Bar ── */
+.topbar {
+  height: 48px; display: flex; align-items: center; padding: 0 1rem;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  gap: 1rem; flex-shrink: 0;
+}
+.topbar-logo { color: var(--cyan); font-weight: 800; font-size: 0.95rem; letter-spacing: 0.05em; }
+.topbar-sep { color: var(--border); font-size: 1.2rem; }
+.registry-status {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.3rem 0.75rem; border-radius: 6px;
+  font-size: 0.75rem; font-weight: 600;
+  border: 1px solid;
+}
+.registry-status.up   { border-color: rgba(0,229,160,0.3); background: rgba(0,229,160,0.08); color: var(--green); }
+.registry-status.down { border-color: rgba(255,45,120,0.3); background: rgba(255,45,120,0.08); color: var(--pink); }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; }
+.status-dot.up   { background: var(--green); animation: blink 1.4s infinite; }
+.status-dot.down { background: var(--pink); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.topbar-stat { color: var(--muted); font-size: 0.78rem; }
+.topbar-stat span { color: var(--text); font-weight: 600; margin-left: 0.25rem; }
+
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+.refresh-indicator { font-size: 0.72rem; color: var(--muted); }
+.tab-links { display: flex; gap: 2px; }
+.tab-btn {
+  padding: 0.3rem 0.85rem; border-radius: 6px; border: 1px solid var(--border);
+  background: transparent; color: var(--muted); cursor: pointer; font-size: 0.78rem;
+  transition: all 0.15s;
+}
+.tab-btn.active { background: rgba(0,229,255,0.12); border-color: var(--cyan); color: var(--cyan); }
+.home-link {
+  color: var(--muted); text-decoration: none; font-size: 0.78rem;
+  padding: 0.3rem 0.75rem; border: 1px solid var(--border); border-radius: 6px;
+  transition: color 0.15s, border-color 0.15s;
+}
+.home-link:hover { color: var(--cyan); border-color: rgba(0,229,255,0.3); }
+
+/* ── Main Layout ── */
+.main {
+  flex: 1; display: grid; overflow: hidden;
+  grid-template-columns: 300px 1fr 280px;
+  grid-template-rows: 1fr;
+}
+
+/* ── Panel Base ── */
+.panel {
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.panel:last-child { border-right: none; }
+.panel-header {
+  padding: 0.65rem 1rem; border-bottom: 1px solid var(--border);
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.panel-header span { color: var(--cyan); font-weight: 700; }
+.panel-body { flex: 1; overflow-y: auto; padding: 0.75rem; }
+.panel-body::-webkit-scrollbar { width: 4px; }
+.panel-body::-webkit-scrollbar-track { background: transparent; }
+.panel-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+/* ── Service Cards ── */
+.svc-group { margin-bottom: 1rem; }
+.svc-group-name {
+  font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--muted); padding: 0.3rem 0; border-bottom: 1px solid var(--border);
+  margin-bottom: 0.4rem; display: flex; justify-content: space-between; align-items: center;
+}
+.svc-group-count {
+  background: rgba(0,229,255,0.1); color: var(--cyan);
+  padding: 0.1rem 0.5rem; border-radius: 10px; font-size: 0.65rem;
+}
+.instance-row {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.5rem 0.6rem; border-radius: 8px; margin-bottom: 0.3rem;
+  background: var(--bg3); border: 1px solid var(--border);
+  transition: border-color 0.2s, background 0.2s;
+  cursor: default;
+}
+.instance-row:hover { border-color: rgba(255,255,255,0.12); background: var(--bg4); }
+.instance-row.unhealthy { border-color: rgba(255,45,120,0.2); opacity: 0.6; }
+.inst-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.inst-dot.healthy   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.inst-dot.unhealthy { background: var(--pink); }
+.inst-info { flex: 1; min-width: 0; }
+.inst-id   { font-size: 0.75rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inst-addr { font-size: 0.68rem; color: var(--muted); }
+.inst-hb   { font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
+.inst-weight {
+  background: rgba(255,193,7,0.15); color: var(--yellow);
+  padding: 0.1rem 0.45rem; border-radius: 4px; font-size: 0.65rem; font-weight: 700;
+}
+.deregister-btn {
+  background: none; border: 1px solid rgba(255,45,120,0.2); color: var(--pink);
+  border-radius: 4px; padding: 0.15rem 0.45rem; cursor: pointer; font-size: 0.65rem;
+  transition: all 0.15s; opacity: 0;
+}
+.instance-row:hover .deregister-btn { opacity: 1; }
+.deregister-btn:hover { background: rgba(255,45,120,0.15); }
+
+/* Empty state */
+.empty-state {
+  text-align: center; padding: 2rem 1rem; color: var(--muted); font-size: 0.82rem;
+}
+.empty-state .big { font-size: 1.8rem; margin-bottom: 0.5rem; }
+
+/* ── Center: Tabs ── */
+.center-panel { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); }
+.center-tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+  flex-shrink: 0; background: var(--bg2);
+}
+.ctab {
+  padding: 0.6rem 1.1rem; font-size: 0.75rem; font-weight: 600;
+  color: var(--muted); cursor: pointer; border: none; background: none;
+  border-bottom: 2px solid transparent; transition: all 0.15s;
+  letter-spacing: 0.04em;
+}
+.ctab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+.ctab:hover:not(.active) { color: var(--text); }
+.tab-content { display: none; flex: 1; overflow-y: auto; padding: 1rem; }
+.tab-content.active { display: block; }
+.tab-content::-webkit-scrollbar { width: 4px; }
+.tab-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+/* ── Stats Grid ── */
+.stats-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+.stat-card {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.8rem; text-align: center;
+}
+.stat-card .val { font-size: 1.8rem; font-weight: 800; line-height: 1; }
+.stat-card .lbl { font-size: 0.68rem; color: var(--muted); margin-top: 0.25rem; }
+
+/* ── Circuit Breakers ── */
+.cb-grid { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+.cb-row {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.6rem 0.8rem; display: flex; align-items: center; gap: 0.75rem;
+}
+.cb-name  { flex: 1; font-size: 0.82rem; font-weight: 600; }
+.cb-state {
+  padding: 0.2rem 0.65rem; border-radius: 4px; font-size: 0.7rem; font-weight: 700;
+}
+.cb-state.CLOSED    { background: rgba(0,229,160,0.15); color: var(--green); }
+.cb-state.OPEN      { background: rgba(255,45,120,0.15); color: var(--pink); }
+.cb-state.HALF_OPEN { background: rgba(255,193,7,0.15);  color: var(--yellow); }
+.cb-requests { font-size: 0.7rem; color: var(--muted); }
+
+/* ── LB Bar Chart ── */
+.lb-chart { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; }
+.lb-bar-row { display: flex; align-items: center; gap: 0.75rem; }
+.lb-bar-label { width: 130px; font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+.lb-bar-track { flex: 1; height: 6px; background: rgba(255,255,255,0.07); border-radius: 3px; overflow: hidden; }
+.lb-bar-fill  { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+.lb-bar-count { width: 36px; text-align: right; font-size: 0.72rem; font-weight: 600; flex-shrink: 0; }
+
+/* ── Discover Panel ── */
+.discover-form {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; margin-bottom: 1rem;
+}
+.form-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; }
+.form-label { width: 90px; font-size: 0.72rem; color: var(--muted); flex-shrink: 0; }
+.form-input {
+  flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  padding: 0.4rem 0.7rem; border-radius: 6px; font-size: 0.8rem;
+  transition: border-color 0.15s; outline: none;
+}
+.form-input:focus { border-color: rgba(0,229,255,0.4); }
+select.form-input { cursor: pointer; }
+.form-btn {
+  padding: 0.45rem 1rem; border-radius: 6px; border: 1px solid; cursor: pointer;
+  font-size: 0.78rem; font-weight: 600; transition: all 0.15s;
+}
+.btn-cyan   { border-color: var(--cyan);   color: var(--cyan);   background: rgba(0,229,255,0.08); }
+.btn-green  { border-color: var(--green);  color: var(--green);  background: rgba(0,229,160,0.08); }
+.btn-pink   { border-color: var(--pink);   color: var(--pink);   background: rgba(255,45,120,0.08); }
+.btn-yellow { border-color: var(--yellow); color: var(--yellow); background: rgba(255,193,7,0.08); }
+.form-btn:hover { filter: brightness(1.2); }
+
+.discover-result {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.75rem; font-size: 0.75rem; color: var(--muted); margin-top: 0.5rem;
+  min-height: 60px; font-family: monospace; white-space: pre-wrap; word-break: break-all;
+  line-height: 1.6;
+}
+.result-success { border-color: rgba(0,229,160,0.3); color: var(--green); }
+.result-error   { border-color: rgba(255,45,120,0.3); color: var(--pink); }
+
+/* ── Register Form ── */
+.register-form {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 1rem;
+}
+.register-form h4 { font-size: 0.78rem; margin-bottom: 0.75rem; color: var(--text); }
+
+/* ── Activity Log ── */
+.log-container {
+  font-family: 'Cascadia Code','Fira Code', monospace;
+  font-size: 0.72rem; line-height: 1.6;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.6rem; height: 260px; overflow-y: auto;
+}
+.log-container::-webkit-scrollbar { width: 4px; }
+.log-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+.log-line { padding: 0.05rem 0; }
+.log-time  { color: var(--muted); }
+.log-ok    { color: var(--green); }
+.log-warn  { color: var(--yellow); }
+.log-err   { color: var(--pink); }
+.log-info  { color: var(--cyan); }
+
+/* ── Right Panel: Controls ── */
+.right-panel { display: flex; flex-direction: column; overflow: hidden; }
+.right-body { flex: 1; overflow-y: auto; padding: 0.75rem; }
+.right-body::-webkit-scrollbar { width: 4px; }
+.right-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); }
+
+.section-title {
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--muted); margin-bottom: 0.5rem; margin-top: 0.75rem;
+}
+.section-title:first-child { margin-top: 0; }
+
+/* Heartbeat timeline */
+.hb-timeline { display: flex; gap: 2px; align-items: flex-end; height: 32px; margin-bottom: 0.5rem; }
+.hb-bar {
+  flex: 1; border-radius: 1px; transition: height 0.3s;
+  background: var(--green); opacity: 0.7;
+}
+.hb-bar.miss { background: var(--pink); opacity: 0.9; }
+
+/* Quick action buttons */
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.75rem; }
+.action-btn {
+  padding: 0.5rem 0.5rem; border-radius: 7px; border: 1px solid;
+  cursor: pointer; font-size: 0.72rem; font-weight: 600;
+  transition: all 0.15s; text-align: center; line-height: 1.3;
+}
+.action-btn:hover { filter: brightness(1.15); }
+
+/* Instance detail popover */
+.detail-card {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.75rem; margin-bottom: 0.5rem; font-size: 0.75rem;
+}
+.detail-row { display: flex; justify-content: space-between; padding: 0.2rem 0; }
+.detail-key { color: var(--muted); }
+.detail-val { color: var(--text); font-weight: 600; font-family: monospace; }
+
+/* Polling indicator */
+.poll-ring {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--cyan);
+  animation: spin 1s linear infinite; display: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.poll-ring.active { display: inline-block; }
+
+/* Tooltip on instance row */
+.meta-badge {
+  font-size: 0.62rem; background: rgba(168,85,247,0.15); color: var(--purple);
+  padding: 0.1rem 0.4rem; border-radius: 3px;
+}
+</style>
+</head>
+<body>
+
+<!-- ── Top Bar ── -->
+<div class="topbar">
+  <div class="topbar-logo">⬡ DSDS</div>
+  <div class="topbar-sep">|</div>
+  <div id="reg-status" class="registry-status down">
+    <div class="status-dot down" id="status-dot"></div>
+    <span id="status-label">Connecting…</span>
+  </div>
+  <div class="topbar-stat">Services: <span id="tb-svcs">—</span></div>
+  <div class="topbar-stat">Instances: <span id="tb-insts">—</span></div>
+  <div class="topbar-stat">Strategy: <span id="tb-lb">—</span></div>
+  <div class="topbar-right">
+    <div class="poll-ring" id="poll-ring"></div>
+    <div class="refresh-indicator" id="refresh-ts">—</div>
+    <div class="tab-links">
+      <button class="tab-btn active" onclick="showView('dashboard',this)">Dashboard</button>
+      <button class="tab-btn" onclick="showView('discover',this)">Discover</button>
+      <button class="tab-btn" onclick="showView('register',this)">Register</button>
+    </div>
+    <a href="index.html" class="home-link">← Home</a>
+  </div>
+</div>
+
+<!-- ── Main ── -->
+<div class="main" id="view-dashboard">
+
+  <!-- LEFT: Service List -->
+  <div class="panel">
+    <div class="panel-header">
+      Services Registry
+      <span id="svc-count">0</span>
+    </div>
+    <div class="panel-body" id="svc-list">
+      <div class="empty-state">
+        <div class="big">⬡</div>
+        Waiting for registry…<br>
+        <span style="font-size:0.72rem; margin-top:0.5rem; display:block;">
+          Start: <code style="color:var(--cyan);">python registry/registry_server.py</code>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: Stats / Charts / Log -->
+  <div class="center-panel">
+    <div class="center-tabs">
+      <button class="ctab active" onclick="switchTab('overview',this)">Overview</button>
+      <button class="ctab" onclick="switchTab('lb',this)">Load Balancing</button>
+      <button class="ctab" onclick="switchTab('cb',this)">Circuit Breakers</button>
+      <button class="ctab" onclick="switchTab('log',this)">Activity Log</button>
+    </div>
+
+    <!-- Overview -->
+    <div class="tab-content active" id="tab-overview">
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="val" id="st-svcs" style="color:var(--cyan)">—</div><div class="lbl">Services</div></div>
+        <div class="stat-card"><div class="val" id="st-inst" style="color:var(--green)">—</div><div class="lbl">Healthy Instances</div></div>
+        <div class="stat-card"><div class="val" id="st-reqs" style="color:var(--yellow)">—</div><div class="lbl">Total Requests</div></div>
+      </div>
+
+      <div style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); margin-bottom:0.5rem;">Circuit Breakers</div>
+      <div class="cb-grid" id="cb-overview"></div>
+
+      <div style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); margin:0.75rem 0 0.5rem;">Request Distribution</div>
+      <div class="lb-chart" id="req-chart"></div>
+    </div>
+
+    <!-- Load Balancing -->
+    <div class="tab-content" id="tab-lb">
+      <div style="margin-bottom:1rem;">
+        <div style="font-size:0.82rem; font-weight:700; margin-bottom:0.25rem;">Active LB Strategy</div>
+        <div id="lb-strategy-display" style="font-size:1.1rem; color:var(--cyan); font-weight:800;">—</div>
+      </div>
+
+      <div style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); margin-bottom:0.5rem;">Per-Instance Request Count</div>
+      <div class="lb-chart" id="lb-chart-detail"></div>
+
+      <div style="margin-top:1.2rem;">
+        <div style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); margin-bottom:0.5rem;">Live Discovery Test</div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+          <select class="form-input" id="lb-svc-pick" style="width:180px;"></select>
+          <select class="form-input" id="lb-strategy-pick" style="width:150px;">
+            <option value="round_robin">Round Robin</option>
+            <option value="least_connections">Least Connections</option>
+            <option value="weighted_round_robin">Weighted RR</option>
+          </select>
+          <button class="form-btn btn-cyan" onclick="doDiscover()">Discover</button>
+          <button class="form-btn btn-yellow" onclick="doBurst(10)">× 10 Burst</button>
+        </div>
+        <div class="discover-result" id="lb-result" style="margin-top:0.75rem;">Hit Discover to test live routing...</div>
+      </div>
+    </div>
+
+    <!-- Circuit Breakers -->
+    <div class="tab-content" id="tab-cb">
+      <div style="color:var(--muted); font-size:0.8rem; margin-bottom:1rem; line-height:1.6;">
+        Circuit breakers protect the system from cascading failures. After <strong style="color:var(--text);">3 consecutive failures</strong>, the breaker opens and blocks requests for <strong style="color:var(--text);">10 seconds</strong> before probing recovery.
+      </div>
+      <div class="cb-grid" id="cb-detail"></div>
+      <div style="margin-top:1rem; font-size:0.72rem; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:0.75rem; font-family:monospace; line-height:1.8; color:var(--muted);">
+        <span style="color:var(--green);">CLOSED</span>    → Normal. All requests pass through.<br>
+        <span style="color:var(--pink);">OPEN</span>      → Failure threshold hit. Requests blocked.<br>
+        <span style="color:var(--yellow);">HALF_OPEN</span> → Probe mode. One request tests recovery.
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="tab-content" id="tab-log">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <div style="font-size:0.72rem; color:var(--muted);">Live activity feed</div>
+        <button class="form-btn btn-pink" onclick="clearLog()" style="font-size:0.68rem; padding:0.2rem 0.6rem;">Clear</button>
+      </div>
+      <div class="log-container" id="log-output"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Controls -->
+  <div class="right-panel">
+    <div class="panel-header">Controls</div>
+    <div class="right-body">
+
+      <div class="section-title">Heartbeat Monitor</div>
+      <div style="font-size:0.7rem; color:var(--muted); margin-bottom:0.3rem;" id="hb-label">Last cycle: —</div>
+      <div class="hb-timeline" id="hb-timeline">
+        <div class="hb-bar" style="height:60%;"></div>
+        <div class="hb-bar" style="height:80%;"></div>
+        <div class="hb-bar" style="height:70%;"></div>
+        <div class="hb-bar" style="height:90%;"></div>
+        <div class="hb-bar" style="height:60%;"></div>
+        <div class="hb-bar" style="height:75%;"></div>
+        <div class="hb-bar" style="height:85%;"></div>
+        <div class="hb-bar" style="height:65%;"></div>
+        <div class="hb-bar" style="height:95%;"></div>
+        <div class="hb-bar" style="height:70%;"></div>
+        <div class="hb-bar" style="height:80%;"></div>
+        <div class="hb-bar" style="height:60%;"></div>
+        <div class="hb-bar" style="height:75%;"></div>
+        <div class="hb-bar" style="height:88%;"></div>
+        <div class="hb-bar" style="height:72%;"></div>
+        <div class="hb-bar" style="height:65%;"></div>
+        <div class="hb-bar" style="height:90%;"></div>
+        <div class="hb-bar" style="height:55%;"></div>
+        <div class="hb-bar" style="height:80%;"></div>
+        <div class="hb-bar" style="height:70%;"></div>
+      </div>
+
+      <div class="section-title">Quick Actions</div>
+      <div class="action-grid">
+        <button class="action-btn" style="border-color:rgba(0,229,255,0.3);color:var(--cyan);background:rgba(0,229,255,0.06);" onclick="forceRefresh()">↺ Refresh Now</button>
+        <button class="action-btn" style="border-color:rgba(0,229,160,0.3);color:var(--green);background:rgba(0,229,160,0.06);" onclick="checkHealth()">♥ Health Check</button>
+        <button class="action-btn" style="border-color:rgba(255,193,7,0.3);color:var(--yellow);background:rgba(255,193,7,0.06);" onclick="fetchStats()">📊 Stats Dump</button>
+        <button class="action-btn" style="border-color:rgba(168,85,247,0.3);color:var(--purple);background:rgba(168,85,247,0.06);" onclick="listAll()">📋 List All</button>
+      </div>
+
+      <div class="section-title">Send Heartbeat</div>
+      <div style="display:flex; flex-direction:column; gap:0.4rem; margin-bottom:0.75rem;">
+        <input class="form-input" id="hb-svc" placeholder="service-name" style="width:100%;"/>
+        <input class="form-input" id="hb-id"  placeholder="instance-id" style="width:100%;"/>
+        <button class="form-btn btn-green" onclick="sendHeartbeat()" style="width:100%;">Send Heartbeat →</button>
+      </div>
+
+      <div class="section-title">Registry Info</div>
+      <div class="detail-card" id="registry-detail">
+        <div class="detail-row"><span class="detail-key">URL</span><span class="detail-val" id="rd-url">—</span></div>
+        <div class="detail-row"><span class="detail-key">Status</span><span class="detail-val" id="rd-status">—</span></div>
+        <div class="detail-row"><span class="detail-key">Strategy</span><span class="detail-val" id="rd-strategy">—</span></div>
+        <div class="detail-row"><span class="detail-key">Services</span><span class="detail-val" id="rd-svcs">—</span></div>
+        <div class="detail-row"><span class="detail-key">Instances</span><span class="detail-val" id="rd-insts">—</span></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── Discover View ── -->
+<div class="main" id="view-discover" style="display:none; grid-template-columns:1fr 1fr;">
+  <div class="panel">
+    <div class="panel-header">Discover a Service</div>
+    <div class="panel-body">
+      <div class="discover-form">
+        <div class="form-row">
+          <span class="form-label">Service Name</span>
+          <select class="form-input" id="disc-svc-name"></select>
+        </div>
+        <div class="form-row">
+          <span class="form-label">LB Strategy</span>
+          <select class="form-input" id="disc-strategy">
+            <option value="round_robin">Round Robin</option>
+            <option value="least_connections">Least Connections</option>
+            <option value="weighted_round_robin">Weighted Round Robin</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:0.5rem; margin-top:0.75rem;">
+          <button class="form-btn btn-cyan" onclick="discoverSvc()" style="flex:1;">Discover →</button>
+          <button class="form-btn btn-yellow" onclick="discoverBurst(10)" style="flex:1;">× 10 Burst</button>
+        </div>
+        <div class="discover-result" id="disc-result" style="margin-top:0.75rem;">Ready to discover...</div>
+      </div>
+
+      <div style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); margin-bottom:0.5rem; margin-top:1rem;">Recent Discoveries</div>
+      <div class="log-container" id="disc-log" style="height:200px;"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-header">Call a Service Endpoint</div>
+    <div class="panel-body">
+      <div class="discover-form">
+        <div class="form-row">
+          <span class="form-label">Service</span>
+          <select class="form-input" id="call-svc"></select>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Path</span>
+          <input class="form-input" id="call-path" placeholder="/orders" value="/health"/>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Method</span>
+          <select class="form-input" id="call-method">
+            <option value="GET">GET</option>
+          </select>
+        </div>
+        <button class="form-btn btn-green" onclick="callService()" style="width:100%; margin-top:0.5rem;">Call Service →</button>
+      </div>
+      <div style="font-size:0.68rem; color:var(--muted); margin-top:0.3rem;">
+        Note: Calls are proxied through the dashboard server. Services must be actually running.
+      </div>
+      <div class="discover-result" id="call-result" style="margin-top:0.75rem; height:200px; overflow-y:auto;">Response will appear here...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Register View ── -->
+<div class="main" id="view-register" style="display:none; grid-template-columns:1fr 1fr;">
+  <div class="panel">
+    <div class="panel-header">Register New Instance</div>
+    <div class="panel-body">
+      <div class="register-form">
+        <h4>Service Instance Details</h4>
+        <div class="form-row">
+          <span class="form-label">Service Name</span>
+          <input class="form-input" id="reg-svc-name" placeholder="order-service"/>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Instance ID</span>
+          <input class="form-input" id="reg-inst-id" placeholder="order-a"/>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Host</span>
+          <input class="form-input" id="reg-host" value="127.0.0.1"/>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Port</span>
+          <input class="form-input" id="reg-port" placeholder="9001" type="number"/>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Weight</span>
+          <input class="form-input" id="reg-weight" value="1" type="number" min="1" max="10"/>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Health Path</span>
+          <input class="form-input" id="reg-health" value="/health"/>
+        </div>
+        <div style="display:flex; gap:0.5rem; margin-top:0.75rem;">
+          <button class="form-btn btn-green" onclick="registerSvc()" style="flex:1;">Register →</button>
+          <button class="form-btn btn-yellow" onclick="fillPreset('order')" style="flex:1;">Preset: Order</button>
+        </div>
+        <div style="display:flex; gap:0.5rem; margin-top:0.4rem;">
+          <button class="form-btn btn-cyan" onclick="fillPreset('user')" style="flex:1;">Preset: User</button>
+          <button class="form-btn btn-pink" onclick="fillPreset('payment')" style="flex:1;">Preset: Payment</button>
+        </div>
+        <div class="discover-result" id="reg-result" style="margin-top:0.75rem;">Fill in details and hit Register.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-header">Deregister / Manage</div>
+    <div class="panel-body">
+      <div class="register-form" style="margin-bottom:1rem;">
+        <h4>Deregister Instance</h4>
+        <div class="form-row">
+          <span class="form-label">Service Name</span>
+          <select class="form-input" id="dereg-svc"></select>
+        </div>
+        <div class="form-row">
+          <span class="form-label">Instance ID</span>
+          <select class="form-input" id="dereg-inst"></select>
+        </div>
+        <button class="form-btn btn-pink" onclick="deregisterSvc()" style="width:100%; margin-top:0.75rem;">Deregister →</button>
+        <div class="discover-result" id="dereg-result" style="margin-top:0.75rem;">Select a service to deregister.</div>
+      </div>
+
+      <div style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); margin-bottom:0.5rem;">Registration Activity</div>
+      <div class="log-container" id="reg-log" style="height:160px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config ───────────────────────────────────────────────────────────────────
+const API = '';  // proxied through web_server.py at /api/...
+let currentServices = {};
+let currentStats = {};
+let pollInterval = null;
+let hbHistory = [];  // array of booleans (true=ok, false=miss)
+let totalRequests = 0;
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  try {
+    const r = await fetch('/api' + path, opts);
+    const data = await r.json();
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: { error: e.message } };
+  }
+}
+
+function ts() {
+  return new Date().toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function addLog(msg, type = 'info', container = 'log-output') {
+  const el = document.getElementById(container);
+  if (!el) return;
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-time">[${ts()}]</span> <span class="log-${type}">${msg}</span>`;
+  el.insertBefore(div, el.firstChild);
+  // Keep max 200 lines
+  while (el.children.length > 200) el.removeChild(el.lastChild);
+}
+
+function clearLog() {
+  document.getElementById('log-output').innerHTML = '';
+}
+
+// ── Main Poll ─────────────────────────────────────────────────────────────────
+async function poll() {
+  document.getElementById('poll-ring').classList.add('active');
+
+  const [svcRes, statsRes] = await Promise.all([
+    apiFetch('/services'),
+    apiFetch('/stats'),
+  ]);
+
+  document.getElementById('poll-ring').classList.remove('active');
+  document.getElementById('refresh-ts').textContent = 'Updated ' + ts();
+
+  const up = svcRes.ok || statsRes.ok;
+  updateRegistryStatus(up, statsRes.data);
+
+  if (svcRes.ok) {
+    const prev = JSON.stringify(currentServices);
+    currentServices = svcRes.data;
+    if (JSON.stringify(currentServices) !== prev) {
+      renderServiceList();
+      updateServiceSelects();
+    }
+  }
+
+  if (statsRes.ok) {
+    currentStats = statsRes.data;
+    updateStats();
+    updateCharts();
+    updateCircuitBreakers();
+  }
+
+  // Heartbeat bar
+  hbHistory.push(up);
+  if (hbHistory.length > 20) hbHistory.shift();
+  renderHBTimeline();
+  document.getElementById('hb-label').textContent = `Last cycle: ${ts()} — ${up ? 'OK' : 'No response'}`;
+}
+
+// ── Registry Status ──────────────────────────────────────────────────────────
+function updateRegistryStatus(up, stats) {
+  const el = document.getElementById('reg-status');
+  const dot = document.getElementById('status-dot');
+  const lbl = document.getElementById('status-label');
+  el.className = 'registry-status ' + (up ? 'up' : 'down');
+  dot.className = 'status-dot ' + (up ? 'up' : 'down');
+  lbl.textContent = up ? 'Registry UP' : 'Registry Unreachable';
+
+  if (up && stats) {
+    document.getElementById('tb-svcs').textContent  = stats.total_services ?? '—';
+    document.getElementById('tb-insts').textContent = stats.total_healthy_instances ?? '—';
+    document.getElementById('tb-lb').textContent    = stats.lb_strategy ?? '—';
+    document.getElementById('rd-url').textContent      = 'http://127.0.0.1:8500';
+    document.getElementById('rd-status').textContent   = 'UP';
+    document.getElementById('rd-status').style.color   = 'var(--green)';
+    document.getElementById('rd-strategy').textContent = stats.lb_strategy ?? '—';
+    document.getElementById('rd-svcs').textContent     = stats.total_services ?? '—';
+    document.getElementById('rd-insts').textContent    = stats.total_healthy_instances ?? '—';
+    document.getElementById('svc-count').textContent   = stats.total_services ?? '0';
+  } else {
+    document.getElementById('rd-status').textContent = 'DOWN';
+    document.getElementById('rd-status').style.color = 'var(--pink)';
+  }
+}
+
+// ── Service List ─────────────────────────────────────────────────────────────
+function renderServiceList() {
+  const el = document.getElementById('svc-list');
+  const svcs = currentServices;
+
+  if (!svcs || Object.keys(svcs).length === 0) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="big">⬡</div>
+      No services registered.<br>
+      <span style="font-size:0.72rem; margin-top:0.5rem; display:block;">
+        Run: <code style="color:var(--cyan);">python services/example_services.py order --port 9001</code>
+      </span>
+    </div>`;
+    return;
+  }
+
+  const colors = ['var(--cyan)','var(--green)','var(--yellow)','var(--pink)','var(--purple)','var(--orange)'];
+  let html = '';
+  let ci = 0;
+  for (const [name, instances] of Object.entries(svcs)) {
+    const color = colors[ci++ % colors.length];
+    const healthyCount = instances.filter(i => i.status === 'HEALTHY').length;
+    html += `<div class="svc-group">
+      <div class="svc-group-name">
+        <span style="color:${color};">▸ ${name}</span>
+        <span class="svc-group-count">${healthyCount}/${instances.length}</span>
+      </div>`;
+    for (const inst of instances) {
+      const healthy = inst.status === 'HEALTHY';
+      const hbAge = inst.last_heartbeat ? Math.round(Date.now()/1000 - inst.last_heartbeat) : '?';
+      html += `<div class="instance-row ${healthy ? '' : 'unhealthy'}">
+        <div class="inst-dot ${healthy ? 'healthy' : 'unhealthy'}"></div>
+        <div class="inst-info">
+          <div class="inst-id">${inst.instance_id}</div>
+          <div class="inst-addr">${inst.address}</div>
+        </div>
+        ${inst.weight > 1 ? `<span class="inst-weight">w:${inst.weight}</span>` : ''}
+        ${inst.metadata && Object.keys(inst.metadata).length ? `<span class="meta-badge">meta</span>` : ''}
+        <div class="inst-hb">${hbAge}s</div>
+        <button class="deregister-btn" onclick="quickDeregister('${name}','${inst.instance_id}')">✕</button>
+      </div>`;
+    }
+    html += '</div>';
+  }
+  el.innerHTML = html;
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function updateStats() {
+  const s = currentStats;
+  document.getElementById('st-svcs').textContent  = s.total_services ?? '—';
+  document.getElementById('st-inst').textContent  = s.total_healthy_instances ?? '—';
+  const reqs = Object.values(s.request_counts || {}).reduce((a,b) => a+b, 0);
+  document.getElementById('st-reqs').textContent  = reqs;
+  totalRequests = reqs;
+  document.getElementById('lb-strategy-display').textContent = (s.lb_strategy || '—').replace('_', ' ').toUpperCase();
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+function updateCharts() {
+  const counts = currentStats.request_counts || {};
+  const total = Object.values(counts).reduce((a,b) => a+b, 0) || 1;
+  const barColors = ['var(--cyan)','var(--green)','var(--yellow)','var(--pink)','var(--purple)'];
+  let i = 0;
+
+  // Overview request chart
+  const reqEl = document.getElementById('req-chart');
+  if (Object.keys(counts).length === 0) {
+    reqEl.innerHTML = '<div style="color:var(--muted); font-size:0.78rem;">No requests yet. Use Discover tab.</div>';
+  } else {
+    reqEl.innerHTML = Object.entries(counts).map(([name, cnt]) => {
+      const pct = Math.round(cnt/total*100);
+      const color = barColors[i++ % barColors.length];
+      return `<div class="lb-bar-row">
+        <span class="lb-bar-label" title="${name}">${name}</span>
+        <div class="lb-bar-track"><div class="lb-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+        <span class="lb-bar-count" style="color:${color};">${cnt}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // LB detail chart (per instance)
+  const lbEl = document.getElementById('lb-chart-detail');
+  i = 0;
+  if (Object.keys(counts).length === 0) {
+    lbEl.innerHTML = '<div style="color:var(--muted); font-size:0.78rem;">No requests yet.</div>';
+  } else {
+    lbEl.innerHTML = Object.entries(counts).map(([name, cnt]) => {
+      const pct = Math.round(cnt/total*100);
+      const color = barColors[i++ % barColors.length];
+      return `<div class="lb-bar-row">
+        <span class="lb-bar-label" title="${name}">${name}</span>
+        <div class="lb-bar-track"><div class="lb-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+        <span class="lb-bar-count" style="color:${color};">${cnt}</span>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ── Circuit Breakers ─────────────────────────────────────────────────────────
+function updateCircuitBreakers() {
+  const cbs = currentStats.circuit_breakers || {};
+  const counts = currentStats.request_counts || {};
+  const makeHTML = (id) => {
+    if (Object.keys(cbs).length === 0) {
+      return '<div style="color:var(--muted); font-size:0.78rem;">No circuit breakers active.</div>';
+    }
+    return Object.entries(cbs).map(([name, state]) =>
+      `<div class="cb-row">
+        <span class="cb-name">${name}</span>
+        <span class="cb-requests">${counts[name] || 0} reqs</span>
+        <span class="cb-state ${state}">${state}</span>
+      </div>`
+    ).join('');
+  };
+  document.getElementById('cb-overview').innerHTML = makeHTML('overview');
+  document.getElementById('cb-detail').innerHTML   = makeHTML('detail');
+}
+
+// ── Service Selects ───────────────────────────────────────────────────────────
+function updateServiceSelects() {
+  const names = Object.keys(currentServices);
+  const selects = ['disc-svc-name','lb-svc-pick','call-svc','dereg-svc'];
+  selects.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+    if (names.includes(prev)) el.value = prev;
+  });
+
+  // Dereg instance select
+  const deregSvc = document.getElementById('dereg-svc')?.value;
+  updateDeregInstances(deregSvc);
+  document.getElementById('dereg-svc')?.addEventListener('change', e => updateDeregInstances(e.target.value));
+}
+
+function updateDeregInstances(svcName) {
+  const el = document.getElementById('dereg-inst');
+  if (!el || !svcName) return;
+  const instances = currentServices[svcName] || [];
+  el.innerHTML = instances.map(i => `<option value="${i.instance_id}">${i.instance_id} (${i.address})</option>`).join('');
+}
+
+// ── Discover ──────────────────────────────────────────────────────────────────
+async function discoverSvc() {
+  const svc = document.getElementById('disc-svc-name')?.value || document.getElementById('lb-svc-pick')?.value;
+  const strategy = document.getElementById('disc-strategy')?.value || document.getElementById('lb-strategy-pick')?.value;
+  if (!svc) return;
+
+  const res = await apiFetch(`/discover/${svc}?strategy=${strategy}`);
+  const el = document.getElementById('disc-result') || document.getElementById('lb-result');
+  if (res.ok) {
+    el.className = 'discover-result result-success';
+    el.textContent = JSON.stringify(res.data, null, 2);
+    addLog(`Discovered ${svc} → ${res.data.address} (${strategy})`, 'ok');
+    addLog(`Discovered ${svc} → ${res.data.address}`, 'ok', 'disc-log');
+  } else {
+    el.className = 'discover-result result-error';
+    el.textContent = JSON.stringify(res.data, null, 2);
+    addLog(`Discover ${svc} failed: ${res.data.error || res.status}`, 'err');
+  }
+  poll(); // refresh stats
+}
+
+async function doDiscover() {
+  const svc      = document.getElementById('lb-svc-pick')?.value;
+  const strategy = document.getElementById('lb-strategy-pick')?.value;
+  const el       = document.getElementById('lb-result');
+  if (!svc) return;
+  const res = await apiFetch(`/discover/${svc}?strategy=${strategy}`);
+  if (res.ok) {
+    el.className = 'discover-result result-success';
+    el.textContent = JSON.stringify(res.data, null, 2);
+    addLog(`[LB] ${svc} → ${res.data.address}`, 'ok');
+  } else {
+    el.className = 'discover-result result-error';
+    el.textContent = JSON.stringify(res.data, null, 2);
+    addLog(`[LB] ${svc} failed`, 'err');
+  }
+  poll();
+}
+
+async function doBurst(n) {
+  const svc      = document.getElementById('lb-svc-pick')?.value;
+  const strategy = document.getElementById('lb-strategy-pick')?.value;
+  if (!svc) return;
+  addLog(`Burst ×${n} on ${svc} (${strategy})…`, 'info');
+  for (let i = 0; i < n; i++) {
+    await apiFetch(`/discover/${svc}?strategy=${strategy}`);
+    await new Promise(r => setTimeout(r, 60));
+  }
+  addLog(`Burst done — see LB chart`, 'ok');
+  poll();
+}
+
+async function discoverBurst(n) {
+  const svc      = document.getElementById('disc-svc-name')?.value;
+  const strategy = document.getElementById('disc-strategy')?.value;
+  if (!svc) return;
+  for (let i = 0; i < n; i++) {
+    const res = await apiFetch(`/discover/${svc}?strategy=${strategy}`);
+    if (res.ok) addLog(`${svc} → ${res.data.address}`, 'ok', 'disc-log');
+    await new Promise(r => setTimeout(r, 80));
+  }
+  poll();
+}
+
+// ── Call Service ──────────────────────────────────────────────────────────────
+async function callService() {
+  const svc    = document.getElementById('call-svc')?.value;
+  const path   = document.getElementById('call-path')?.value || '/health';
+  const method = document.getElementById('call-method')?.value || 'GET';
+  const el     = document.getElementById('call-result');
+
+  // First discover
+  const discRes = await apiFetch(`/discover/${svc}`);
+  if (!discRes.ok) {
+    el.className = 'discover-result result-error';
+    el.textContent = `Could not discover ${svc}: ${JSON.stringify(discRes.data)}`;
+    return;
+  }
+  const addr = discRes.data.address;
+
+  // Then call via proxy — use a special passthrough
+  addLog(`Calling ${addr}${path} via discovered address`, 'info');
+  el.className = 'discover-result';
+  el.textContent = `Discovered: ${addr}\nCalling: http://${addr}${path}\n\n(Direct service calls require services to be running locally)`;
+}
+
+// ── Register ──────────────────────────────────────────────────────────────────
+async function registerSvc() {
+  const payload = {
+    service_name: document.getElementById('reg-svc-name').value.trim(),
+    instance_id:  document.getElementById('reg-inst-id').value.trim(),
+    host:         document.getElementById('reg-host').value.trim(),
+    port:         parseInt(document.getElementById('reg-port').value),
+    health_endpoint: document.getElementById('reg-health').value.trim() || '/health',
+    weight:       parseInt(document.getElementById('reg-weight').value) || 1,
+  };
+  if (!payload.service_name || !payload.instance_id || !payload.port) {
+    document.getElementById('reg-result').className = 'discover-result result-error';
+    document.getElementById('reg-result').textContent = 'Fill in service_name, instance_id, and port.';
+    return;
+  }
+  const res = await apiFetch('/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const el = document.getElementById('reg-result');
+  if (res.ok) {
+    el.className = 'discover-result result-success';
+    el.textContent = JSON.stringify(res.data, null, 2);
+    addLog(`Registered ${payload.service_name}/${payload.instance_id} @ ${payload.host}:${payload.port}`, 'ok');
+    addLog(`Registered ${payload.service_name}/${payload.instance_id}`, 'ok', 'reg-log');
+    poll();
+  } else {
+    el.className = 'discover-result result-error';
+    el.textContent = JSON.stringify(res.data, null, 2);
+    addLog(`Register failed: ${JSON.stringify(res.data)}`, 'err');
+  }
+}
+
+function fillPreset(type) {
+  const presets = {
+    order:   { name: 'order-service',   id: 'order-ui-' + Date.now().toString(36).slice(-4), port: 9001 },
+    user:    { name: 'user-service',    id: 'user-ui-'  + Date.now().toString(36).slice(-4), port: 9002 },
+    payment: { name: 'payment-service', id: 'pay-ui-'   + Date.now().toString(36).slice(-4), port: 9003 },
+  };
+  const p = presets[type];
+  document.getElementById('reg-svc-name').value = p.name;
+  document.getElementById('reg-inst-id').value  = p.id;
+  document.getElementById('reg-port').value      = p.port;
+}
+
+// ── Deregister ────────────────────────────────────────────────────────────────
+async function deregisterSvc() {
+  const svc  = document.getElementById('dereg-svc')?.value;
+  const inst = document.getElementById('dereg-inst')?.value;
+  if (!svc || !inst) return;
+  const res = await apiFetch(`/deregister/${svc}/${inst}`, { method: 'DELETE' });
+  const el = document.getElementById('dereg-result');
+  if (res.ok) {
+    el.className = 'discover-result result-success';
+    el.textContent = `Deregistered ${inst} from ${svc}`;
+    addLog(`Deregistered ${svc}/${inst}`, 'warn');
+    addLog(`Deregistered ${svc}/${inst}`, 'warn', 'reg-log');
+    poll();
+  } else {
+    el.className = 'discover-result result-error';
+    el.textContent = JSON.stringify(res.data, null, 2);
+  }
+}
+
+async function quickDeregister(svc, instId) {
+  if (!confirm(`Deregister ${instId} from ${svc}?`)) return;
+  const res = await apiFetch(`/deregister/${svc}/${instId}`, { method: 'DELETE' });
+  if (res.ok) {
+    addLog(`Deregistered ${svc}/${instId}`, 'warn');
+    poll();
+  }
+}
+
+// ── Heartbeat ─────────────────────────────────────────────────────────────────
+async function sendHeartbeat() {
+  const svc  = document.getElementById('hb-svc').value.trim();
+  const id   = document.getElementById('hb-id').value.trim();
+  if (!svc || !id) { addLog('Heartbeat: fill service name and instance id', 'warn'); return; }
+  const res = await apiFetch(`/heartbeat/${svc}/${id}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  if (res.ok && res.data.ok) {
+    addLog(`Heartbeat OK: ${svc}/${id}`, 'ok');
+  } else {
+    addLog(`Heartbeat failed: ${svc}/${id} — ${JSON.stringify(res.data)}`, 'err');
+  }
+}
+
+// ── HB Timeline ───────────────────────────────────────────────────────────────
+function renderHBTimeline() {
+  const el = document.getElementById('hb-timeline');
+  el.innerHTML = hbHistory.map(ok => {
+    const h = ok ? (50 + Math.random() * 45) : 20;
+    return `<div class="hb-bar ${ok ? '' : 'miss'}" style="height:${h}%;"></div>`;
+  }).join('');
+}
+
+// ── Quick Actions ─────────────────────────────────────────────────────────────
+async function forceRefresh() { await poll(); addLog('Manual refresh', 'info'); }
+
+async function checkHealth() {
+  const res = await apiFetch('/health');
+  addLog(`Health: ${JSON.stringify(res.data)}`, res.ok ? 'ok' : 'err');
+}
+
+async function fetchStats() {
+  const res = await apiFetch('/stats');
+  if (res.ok) {
+    addLog(`Stats: ${res.data.total_services} svcs, ${res.data.total_healthy_instances} instances, strategy=${res.data.lb_strategy}`, 'info');
+    for (const [svc, state] of Object.entries(res.data.circuit_breakers || {})) {
+      const type = state === 'CLOSED' ? 'ok' : (state === 'HALF_OPEN' ? 'warn' : 'err');
+      addLog(`  CB ${svc}: ${state}`, type);
+    }
+  } else {
+    addLog('Stats unavailable', 'err');
+  }
+}
+
+async function listAll() {
+  const res = await apiFetch('/services');
+  if (res.ok) {
+    for (const [name, insts] of Object.entries(res.data)) {
+      addLog(`${name}: ${insts.length} instance(s)`, 'info');
+      insts.forEach(i => addLog(`  → ${i.instance_id} @ ${i.address} [${i.status}]`, 'ok'));
+    }
+  } else {
+    addLog('Cannot list services', 'err');
+  }
+}
+
+// ── Tab / View Switching ──────────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.ctab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + name)?.classList.add('active');
+}
+
+function showView(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('view-dashboard').style.display = 'none';
+  document.getElementById('view-discover').style.display  = 'none';
+  document.getElementById('view-register').style.display  = 'none';
+  document.getElementById('view-' + name).style.display   = 'grid';
+  if (name === 'register') updateDeregInstances(document.getElementById('dereg-svc')?.value);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+addLog('Dashboard started — connecting to registry…', 'info');
+poll();
+pollInterval = setInterval(poll, 3000);
+</script>
+</body>
+</html>

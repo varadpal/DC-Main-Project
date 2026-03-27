@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distributed Service Discovery System</title>
+<style>
+  :root {
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #0d1424;
+    --bg-card: #111827;
+    --bg-card-hover: #161f33;
+    --cyan: #00e5ff;
+    --green: #00e5a0;
+    --pink: #ff2d78;
+    --yellow: #ffc107;
+    --purple: #a855f7;
+    --text-primary: #e2e8f0;
+    --text-muted: #94a3b8;
+    --border: rgba(255,255,255,0.07);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── Nav ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    background: rgba(10,14,26,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem; height: 60px;
+  }
+  .nav-logo { color: var(--cyan); font-weight: 700; font-size: 1rem; letter-spacing: 0.05em; }
+  .nav-links { display: flex; gap: 1.5rem; list-style: none; }
+  .nav-links a { color: var(--text-muted); text-decoration: none; font-size: 0.82rem; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--cyan); }
+  .nav-right { display: flex; align-items: center; gap: 1rem; }
+  .live-dashboard-btn {
+    background: rgba(0,229,255,0.1); border: 1px solid rgba(0,229,255,0.3);
+    color: var(--cyan); padding: 0.35rem 1rem; border-radius: 6px;
+    text-decoration: none; font-size: 0.8rem; font-weight: 600;
+    transition: all 0.2s; display: flex; align-items: center; gap: 0.4rem;
+  }
+  .live-dashboard-btn:hover { background: rgba(0,229,255,0.2); }
+
+  /* ── Sections ── */
+  section { padding: 100px 2rem 80px; max-width: 1200px; margin: 0 auto; }
+  section:first-of-type { padding-top: 140px; }
+
+  .section-label {
+    font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 0.5rem; font-weight: 600;
+  }
+
+  h1 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 800; line-height: 1.1; }
+  h2 { font-size: clamp(1.6rem, 3.5vw, 2.4rem); font-weight: 700; margin-bottom: 1rem; }
+  h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.6rem; }
+
+  .accent-cyan { color: var(--cyan); }
+  .accent-pink { color: var(--pink); }
+  .accent-yellow { color: var(--yellow); }
+  .accent-green { color: var(--green); }
+  .accent-purple { color: var(--purple); }
+
+  /* ── Hero ── */
+  #hero {
+    min-height: 100vh; display: flex; flex-direction: column;
+    justify-content: center; position: relative; overflow: hidden;
+    padding-top: 80px;
+  }
+  #hero::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,229,255,0.07) 0%, transparent 70%),
+                radial-gradient(ellipse 60% 40% at 80% 80%, rgba(168,85,247,0.06) 0%, transparent 60%);
+  }
+  .hero-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 3rem; align-items: center; position: relative; z-index: 1;
+  }
+  .hero-subtitle { color: var(--text-muted); font-size: 1.1rem; margin: 1.2rem 0 2rem; max-width: 480px; }
+  .hero-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2.5rem; }
+  .tag {
+    background: rgba(0,229,255,0.08); border: 1px solid rgba(0,229,255,0.2);
+    color: var(--cyan); padding: 0.3rem 0.85rem; border-radius: 100px;
+    font-size: 0.78rem; font-weight: 500;
+  }
+  .hero-members {
+    display: flex; gap: 0.6rem; flex-wrap: wrap;
+  }
+  .member-chip {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 0.4rem 1rem; border-radius: 6px; font-size: 0.85rem;
+  }
+
+  /* Live Registry Widget */
+  .live-widget {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.5rem; position: relative;
+  }
+  .live-widget-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.2rem;
+  }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 8px var(--green); animation: pulse-dot 1.4s infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  .registry-service-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0.55rem 0.8rem; border-radius: 8px; margin-bottom: 0.4rem;
+    background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    transition: background 0.3s;
+  }
+  .svc-name { font-size: 0.85rem; font-weight: 600; }
+  .svc-info { font-size: 0.75rem; color: var(--text-muted); }
+  .svc-status {
+    font-size: 0.7rem; padding: 0.2rem 0.6rem; border-radius: 100px; font-weight: 600;
+  }
+  .status-healthy { background: rgba(0,229,160,0.15); color: var(--green); }
+  .status-unhealthy { background: rgba(255,45,120,0.15); color: var(--pink); }
+  .hb-bar { height: 3px; border-radius: 2px; margin-top: 0.8rem; overflow: hidden; }
+  .hb-fill { height: 100%; border-radius: 2px; background: var(--cyan); animation: hb-anim 5s linear infinite; }
+  @keyframes hb-anim { from { width: 100%; } to { width: 0%; } }
+
+  /* ── Cards Grid ── */
+  .cards-grid {
+    display: grid; gap: 1.2rem;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.5rem;
+    transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  }
+  .card.border-cyan { border-top: 3px solid var(--cyan); }
+  .card.border-pink { border-top: 3px solid var(--pink); }
+  .card.border-yellow { border-top: 3px solid var(--yellow); }
+  .card.border-green { border-top: 3px solid var(--green); }
+  .card.border-purple { border-top: 3px solid var(--purple); }
+  .card p { color: var(--text-muted); font-size: 0.88rem; line-height: 1.65; }
+  .card ul { list-style: none; }
+  .card ul li { color: var(--text-muted); font-size: 0.86rem; padding: 0.25rem 0; }
+  .card ul li::before { content: '•'; color: var(--cyan); margin-right: 0.5rem; }
+  .card-num {
+    font-size: 2.2rem; font-weight: 800; line-height: 1;
+    margin-bottom: 0.4rem; opacity: 0.9;
+  }
+
+  /* ── Problem Statement ── */
+  .problem-quote {
+    background: rgba(255,45,120,0.06); border: 1px solid rgba(255,45,120,0.2);
+    border-left: 4px solid var(--pink); border-radius: 10px;
+    padding: 1.4rem 1.8rem; margin-bottom: 2.5rem; font-size: 1.1rem;
+    font-style: italic; color: var(--text-primary);
+  }
+  .problem-quote span { color: var(--pink); font-style: normal; font-weight: 700; }
+
+  /* ── Stats Row ── */
+  .stats-row { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 2rem 0; }
+  .stat-box {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.8rem; flex: 1; min-width: 200px;
+    text-align: center;
+  }
+  .stat-num { font-size: 3rem; font-weight: 800; line-height: 1; }
+  .stat-desc { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.4rem; }
+
+  /* ── Architecture Diagram ── */
+  #arch-canvas { width: 100%; }
+  .arch-wrapper {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 2rem; position: relative; overflow: hidden;
+  }
+  .arch-grid {
+    display: grid; grid-template-columns: 1fr 140px 1fr 1fr;
+    gap: 1rem; align-items: center; min-height: 320px;
+  }
+  .arch-node {
+    border: 2px solid; border-radius: 12px; padding: 1rem;
+    text-align: center; font-weight: 700; font-size: 0.9rem; position: relative;
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .arch-node:hover { transform: scale(1.05); }
+  .node-registry { border-color: var(--pink); background: rgba(255,45,120,0.08); color: var(--pink); }
+  .node-client { border-color: var(--cyan); background: rgba(0,229,255,0.08); color: var(--cyan); }
+  .node-lb { border-color: var(--yellow); background: rgba(255,193,7,0.08); color: var(--yellow); }
+  .node-svc { border-color: var(--green); background: rgba(0,229,160,0.08); color: var(--green); }
+  .arch-label { font-size: 0.72rem; font-weight: 400; margin-top: 0.25rem; color: var(--text-muted); }
+  .arch-services { display: flex; flex-direction: column; gap: 0.8rem; }
+  .arch-center { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+  .arch-arrow {
+    font-size: 0.75rem; color: var(--text-muted); text-align: center;
+    white-space: nowrap;
+  }
+  .flow-line {
+    height: 2px; flex: 1; position: relative; overflow: visible;
+  }
+  .flow-label {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 0.68rem; color: var(--text-muted); white-space: nowrap;
+  }
+  .heartbeat-pulse {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 6px; animation: hb-pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes hb-pulse {
+    0%,100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.5); opacity: 0.4; }
+  }
+
+  /* ── SVG Architecture ── */
+  .arch-svg-container {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.5rem; overflow: hidden;
+  }
+  svg text { font-family: 'Segoe UI', system-ui, sans-serif; }
+
+  /* ── Workflow ── */
+  .workflow-steps { display: flex; flex-direction: column; gap: 0; position: relative; }
+  .workflow-steps::before {
+    content: ''; position: absolute; left: 24px; top: 24px; bottom: 24px;
+    width: 2px; background: linear-gradient(to bottom, var(--cyan), var(--purple));
+    border-radius: 1px;
+  }
+  .workflow-step {
+    display: flex; gap: 1.5rem; align-items: flex-start;
+    padding: 1.2rem 0; position: relative;
+  }
+  .step-num {
+    width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 1rem; position: relative; z-index: 1;
+  }
+  .step-body {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.1rem 1.4rem; flex: 1;
+    transition: border-color 0.3s;
+  }
+  .step-body:hover { border-color: rgba(0,229,255,0.3); }
+  .step-body p { color: var(--text-muted); font-size: 0.88rem; margin-top: 0.3rem; }
+
+  /* ── Related Work ── */
+  .related-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.2rem;
+  }
+  .related-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.4rem; transition: transform 0.25s;
+  }
+  .related-card:hover { transform: translateY(-3px); }
+  .related-card .tool-name { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.2rem; }
+  .related-card .tool-type { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1rem; }
+  .pros-cons { display: flex; flex-direction: column; gap: 0.8rem; }
+  .pros-cons h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.4rem; }
+  .pros { color: var(--green); }
+  .cons { color: var(--pink); }
+  .pros-cons ul { list-style: none; }
+  .pros-cons ul li { font-size: 0.82rem; color: var(--text-muted); padding: 0.15rem 0; }
+  .pros-cons ul li::before { margin-right: 0.4rem; }
+  .pros ul li::before { content: '✓'; color: var(--green); }
+  .cons ul li::before { content: '✗'; color: var(--pink); }
+
+  /* ── LB Visualization ── */
+  .lb-demo {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.5rem; margin-top: 1.5rem;
+  }
+  .lb-demo-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;
+  }
+  .lb-tabs { display: flex; gap: 0.5rem; }
+  .lb-tab {
+    padding: 0.3rem 0.8rem; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-muted); cursor: pointer;
+    font-size: 0.78rem; transition: all 0.2s;
+  }
+  .lb-tab.active { background: rgba(0,229,255,0.15); border-color: var(--cyan); color: var(--cyan); }
+  .lb-instances { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .lb-instance {
+    background: rgba(255,255,255,0.04); border: 2px solid;
+    border-radius: 10px; padding: 0.7rem 1rem; min-width: 100px; text-align: center;
+    transition: all 0.3s;
+  }
+  .lb-instance .inst-id { font-size: 0.75rem; color: var(--text-muted); }
+  .lb-instance .inst-load { font-size: 1.2rem; font-weight: 700; }
+  .lb-instance.active-route { box-shadow: 0 0 16px rgba(0,229,255,0.4); transform: scale(1.05); }
+  .lb-send-btn {
+    background: rgba(0,229,255,0.1); border: 1px solid var(--cyan); color: var(--cyan);
+    padding: 0.5rem 1.2rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .lb-send-btn:hover { background: rgba(0,229,255,0.2); }
+  .lb-log { font-size: 0.78rem; color: var(--text-muted); height: 50px; overflow-y: auto; }
+
+  /* ── Circuit Breaker Viz ── */
+  .cb-states { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+  .cb-state {
+    flex: 1; min-width: 160px; background: var(--bg-card);
+    border: 2px solid; border-radius: 12px; padding: 1rem; text-align: center;
+    transition: all 0.4s;
+  }
+  .cb-state.state-closed { border-color: var(--green); }
+  .cb-state.state-open { border-color: var(--pink); }
+  .cb-state.state-half { border-color: var(--yellow); }
+  .cb-state.active { box-shadow: 0 0 24px; }
+  .cb-state.state-closed.active { box-shadow: 0 0 24px rgba(0,229,160,0.5); }
+  .cb-state.state-open.active { box-shadow: 0 0 24px rgba(255,45,120,0.5); }
+  .cb-state.state-half.active { box-shadow: 0 0 24px rgba(255,193,7,0.5); }
+  .cb-icon { font-size: 1.8rem; margin-bottom: 0.4rem; }
+  .cb-name { font-weight: 700; font-size: 0.9rem; }
+  .cb-desc { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem; }
+
+  /* ── Requirements ── */
+  .req-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .req-section {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.5rem;
+  }
+  .req-section h3 { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.2rem; font-size: 1rem; }
+  .req-item { padding: 0.8rem 0; border-bottom: 1px solid var(--border); }
+  .req-item:last-child { border-bottom: none; }
+  .req-item-name { font-weight: 600; font-size: 0.88rem; color: var(--cyan); margin-bottom: 0.2rem; }
+  .req-item-val { font-size: 0.83rem; color: var(--text-muted); }
+
+  /* ── Outcomes ── */
+  .outcomes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
+  .outcome-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.4rem; display: flex; gap: 1rem; align-items: flex-start;
+    transition: transform 0.25s, border-color 0.25s;
+  }
+  .outcome-card:hover { transform: translateY(-3px); border-color: rgba(0,229,255,0.25); }
+  .outcome-icon { font-size: 1.6rem; flex-shrink: 0; }
+  .outcome-body h3 { margin-bottom: 0.3rem; font-size: 0.95rem; }
+  .outcome-body p { font-size: 0.83rem; color: var(--text-muted); }
+
+  /* ── Future Scope ── */
+  .future-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.2rem; }
+  .future-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.4rem; border-left: 3px solid;
+    transition: transform 0.25s;
+  }
+  .future-card:hover { transform: translateY(-3px); }
+  .future-card p { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.4rem; }
+
+  /* ── Code Snippets ── */
+  .code-block {
+    background: #0d1117; border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 1.2rem 1.4rem; font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.82rem; overflow-x: auto; line-height: 1.6; margin: 1rem 0;
+  }
+  .code-comment { color: #6a9955; }
+  .code-keyword { color: #569cd6; }
+  .code-string { color: #ce9178; }
+  .code-func { color: #dcdcaa; }
+  .code-type { color: #4ec9b0; }
+  .code-num { color: #b5cea8; }
+
+  /* ── API Reference ── */
+  .api-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .api-table th {
+    background: rgba(0,229,255,0.08); color: var(--cyan); text-align: left;
+    padding: 0.7rem 1rem; font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .api-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; }
+  .api-table tr:last-child td { border-bottom: none; }
+  .api-method {
+    display: inline-block; padding: 0.15rem 0.55rem; border-radius: 4px;
+    font-size: 0.75rem; font-weight: 700; font-family: monospace;
+  }
+  .method-get { background: rgba(0,229,160,0.15); color: var(--green); }
+  .method-post { background: rgba(0,229,255,0.15); color: var(--cyan); }
+  .method-delete { background: rgba(255,45,120,0.15); color: var(--pink); }
+  .api-path { font-family: monospace; color: var(--text-primary); font-size: 0.82rem; }
+  .api-wrapper { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+
+  /* ── Divider ── */
+  .section-divider { border: none; border-top: 1px solid var(--border); margin: 0 2rem; }
+
+  /* ── Footer ── */
+  footer {
+    background: var(--bg-secondary); border-top: 1px solid var(--border);
+    padding: 2.5rem; text-align: center;
+  }
+  footer .footer-names { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin: 1rem 0; }
+  footer .footer-name {
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 0.35rem 0.9rem; border-radius: 6px; font-size: 0.85rem;
+  }
+  footer p { color: var(--text-muted); font-size: 0.82rem; }
+
+  /* ── Scroll animations ── */
+  .fade-up {
+    opacity: 0; transform: translateY(30px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .fade-up.visible { opacity: 1; transform: translateY(0); }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .req-grid { grid-template-columns: 1fr; }
+    nav .nav-links { display: none; }
+    section { padding: 80px 1.2rem 60px; }
+    .arch-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── Glow effects ── */
+  .glow-cyan { text-shadow: 0 0 20px rgba(0,229,255,0.5); }
+  .glow-pink { text-shadow: 0 0 20px rgba(255,45,120,0.5); }
+
+  /* ── Packet animation ── */
+  @keyframes packet-flow {
+    0% { left: 0; opacity: 1; }
+    80% { opacity: 1; }
+    100% { left: calc(100% - 12px); opacity: 0; }
+  }
+  .packet {
+    position: absolute; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--cyan); top: 50%; transform: translateY(-50%);
+    animation: packet-flow 2s ease-in-out infinite;
+  }
+
+  .conclusion-box {
+    background: linear-gradient(135deg, rgba(0,229,255,0.05), rgba(168,85,247,0.05));
+    border: 1px solid rgba(0,229,255,0.2); border-radius: 16px; padding: 2rem;
+    margin-bottom: 2.5rem;
+  }
+  .conclusion-box p { color: var(--text-muted); line-height: 1.8; }
+
+  /* progress bar for load */
+  .load-bar { background: rgba(255,255,255,0.07); border-radius: 2px; height: 4px; margin-top: 4px; }
+  .load-fill { height: 100%; border-radius: 2px; background: var(--cyan); transition: width 0.5s ease; }
+</style>
+</head>
+<body>
+
+<!-- ── Nav ── -->
+<nav>
+  <div class="nav-logo">⬡ DSDS</div>
+  <ul class="nav-links">
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#solution">Solution</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#workflow">Workflow</a></li>
+    <li><a href="#lb">Load Balancing</a></li>
+    <li><a href="#api">API</a></li>
+    <li><a href="#outcomes">Outcomes</a></li>
+  </ul>
+  <div class="nav-right">
+    <a href="http://127.0.0.1:4000" target="_blank" class="live-dashboard-btn">
+      <span style="width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 6px var(--green);"></span>
+      Live Dashboard
+    </a>
+  </div>
+</nav>
+
+<!-- ── Hero ── -->
+<section id="hero">
+  <div class="hero-grid">
+    <div>
+      <div class="section-label">Case Study Presentation</div>
+      <h1>Distributed<br><span class="accent-cyan glow-cyan">Service Discovery</span><br>System</h1>
+      <p class="hero-subtitle">Enabling microservices to automatically discover and communicate via a central registry — no hard-coded IPs, no manual configuration.</p>
+      <div class="hero-tags">
+        <span class="tag">Microservices</span>
+        <span class="tag">Service Registry</span>
+        <span class="tag">Dynamic Discovery</span>
+        <span class="tag">Load Balancing</span>
+        <span class="tag">Fault Tolerance</span>
+      </div>
+      <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:0.6rem; letter-spacing:0.1em; text-transform:uppercase;">Group Members</div>
+      <div class="hero-members">
+        <span class="member-chip">Soumya Jain</span>
+        <span class="member-chip">Reet Khilwani</span>
+        <span class="member-chip">Himanshu Sinner</span>
+        <span class="member-chip">Varad Pal</span>
+      </div>
+    </div>
+    <div>
+      <div class="live-widget">
+        <div class="live-widget-header">
+          <span style="font-size:0.85rem; font-weight:700;">⬡ Service Registry — Live</span>
+          <span class="live-dot" id="live-dot"></span>
+        </div>
+        <div id="registry-rows"></div>
+        <div style="margin-top:1rem; font-size:0.72rem; color:var(--text-muted);" id="registry-status">
+          Heartbeat monitor active · Checking every 5s
+        </div>
+        <div class="hb-bar" style="background:rgba(255,255,255,0.06);">
+          <div class="hb-fill" id="hb-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Problem Statement ── -->
+<section id="problem">
+  <div class="section-label fade-up">Problem Statement</div>
+  <h2 class="fade-up">Why Static Configs <span class="accent-pink">Break</span></h2>
+  <div class="problem-quote fade-up">
+    <span>"</span>In a microservices architecture, services need a mechanism to dynamically locate and communicate with each other without hard-coding service locations.<span>"</span>
+  </div>
+  <div class="cards-grid fade-up">
+    <div class="card border-pink">
+      <div class="card-num accent-pink">01</div>
+      <h3>Static IP Configs</h3>
+      <p>Hard-coded IPs break when services scale, restart, or move across environments. A single IP change brings down inter-service communication.</p>
+    </div>
+    <div class="card border-yellow">
+      <div class="card-num accent-yellow">02</div>
+      <h3>Dynamic Scaling</h3>
+      <p>Auto-scaled service instances are unpredictable — new IPs can't be pre-configured. Cloud-native apps spawn instances on demand.</p>
+    </div>
+    <div class="card border-cyan">
+      <div class="card-num accent-cyan">03</div>
+      <h3>Service Failures</h3>
+      <p>When a service goes down, clients must know to stop routing traffic immediately. Without discovery, failed endpoints keep receiving requests.</p>
+    </div>
+    <div class="card border-green">
+      <div class="card-num accent-green">04</div>
+      <h3>Multi-Instance Routing</h3>
+      <p>Multiple instances of one service need smart load balancing, not random calls. Traffic must be distributed intelligently.</p>
+    </div>
+  </div>
+
+  <div class="stats-row fade-up" style="margin-top:3rem;">
+    <div class="stat-box">
+      <div class="stat-num accent-cyan">700<span style="font-size:2rem;">+</span></div>
+      <div class="stat-desc">Microservices at Netflix<br><span style="font-size:0.75rem;">all dynamically discovered</span></div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num accent-green">99.9<span style="font-size:1.6rem;">%</span></div>
+      <div class="stat-desc">Uptime requires<br>zero manual routing</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num accent-pink">∞</div>
+      <div class="stat-desc">Connections to manage<br>manually — impossible</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num accent-yellow">1</div>
+      <div class="stat-desc">Misconfigured IP can<br>cascade into full outage</div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Proposed Solution ── -->
+<section id="solution">
+  <div class="section-label fade-up">Proposed Solution</div>
+  <h2 class="fade-up">Distributed Service <span class="accent-cyan">Discovery System</span></h2>
+  <p class="fade-up" style="color:var(--text-muted); margin-bottom:2rem; max-width:700px;">
+    A central registry that allows microservices to automatically register themselves and discover other services dynamically — no hard-coded IPs, no manual configuration.
+  </p>
+  <div class="cards-grid fade-up">
+    <div class="card border-cyan">
+      <div class="card-num accent-cyan">01</div>
+      <h3>Auto Registration</h3>
+      <p>Services register themselves with the registry at startup with metadata (host, port, health endpoint). Fully automated — no ops team required.</p>
+    </div>
+    <div class="card border-green">
+      <div class="card-num accent-green">02</div>
+      <h3>Dynamic Discovery</h3>
+      <p>Clients query the registry to get live service addresses instead of using static configs. Always returns a healthy, available instance.</p>
+    </div>
+    <div class="card border-yellow">
+      <div class="card-num accent-yellow">03</div>
+      <h3>Health Monitoring</h3>
+      <p>Registry continuously checks service health via heartbeat. Dead services are auto-deregistered within 15 seconds of missed heartbeat.</p>
+    </div>
+    <div class="card border-pink">
+      <div class="card-num accent-pink">04</div>
+      <h3>Load Distribution</h3>
+      <p>Multiple instances of a service are load balanced using round-robin, least-connections, or weighted round-robin strategies.</p>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Core Concepts ── -->
+<section id="concepts">
+  <div class="section-label fade-up">Core Concepts</div>
+  <h2 class="fade-up">Building Blocks</h2>
+  <div class="cards-grid fade-up" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+    <div class="card border-cyan">
+      <h3 class="accent-cyan">Service Registry</h3>
+      <ul>
+        <li>Central database of available services</li>
+        <li>Stores host, port, and metadata</li>
+        <li>Source of truth for service locations</li>
+        <li>Examples: Eureka Server, Consul Catalog</li>
+      </ul>
+    </div>
+    <div class="card border-green">
+      <h3 class="accent-green">Dynamic Registration</h3>
+      <ul>
+        <li>Services self-register on startup</li>
+        <li>Heartbeat mechanism keeps registry updated</li>
+        <li>Deregistration on shutdown or failure</li>
+        <li>No manual config — fully automated</li>
+      </ul>
+    </div>
+    <div class="card border-yellow">
+      <h3 class="accent-yellow">Load Balancing</h3>
+      <ul>
+        <li>Distributes requests across instances</li>
+        <li>Strategies: Round Robin, Least Connections</li>
+        <li>Client-side or server-side balancing</li>
+        <li>Improves performance and availability</li>
+      </ul>
+    </div>
+    <div class="card border-pink">
+      <h3 class="accent-pink">Fault Tolerance</h3>
+      <ul>
+        <li>Health checks detect failed services</li>
+        <li>Circuit breakers prevent cascading failures</li>
+        <li>Auto-removal of unhealthy instances</li>
+        <li>Retry logic with fallback mechanisms</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Architecture ── -->
+<section id="architecture">
+  <div class="section-label fade-up">System Architecture</div>
+  <h2 class="fade-up">How the System <span class="accent-cyan">Connects</span></h2>
+  <div class="arch-svg-container fade-up">
+    <svg viewBox="0 0 900 440" width="100%" id="arch-canvas" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrowCyan" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#00e5ff"/>
+        </marker>
+        <marker id="arrowYellow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#ffc107"/>
+        </marker>
+        <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#00e5a0"/>
+        </marker>
+        <marker id="arrowPink" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#ff2d78"/>
+        </marker>
+        <!-- Glow filters -->
+        <filter id="glow-cyan">
+          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+        </filter>
+        <!-- Animated packet gradient -->
+        <radialGradient id="packetGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#00e5ff" stop-opacity="1"/>
+          <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- Background grid -->
+      <rect width="900" height="440" fill="#111827" rx="12"/>
+      <g stroke="rgba(255,255,255,0.03)" stroke-width="1">
+        <line x1="0" y1="55" x2="900" y2="55"/>
+        <line x1="0" y1="110" x2="900" y2="110"/>
+        <line x1="0" y1="165" x2="900" y2="165"/>
+        <line x1="0" y1="220" x2="900" y2="220"/>
+        <line x1="0" y1="275" x2="900" y2="275"/>
+        <line x1="0" y1="330" x2="900" y2="330"/>
+        <line x1="0" y1="385" x2="900" y2="385"/>
+        <line x1="150" y1="0" x2="150" y2="440"/>
+        <line x1="300" y1="0" x2="300" y2="440"/>
+        <line x1="450" y1="0" x2="450" y2="440"/>
+        <line x1="600" y1="0" x2="600" y2="440"/>
+        <line x1="750" y1="0" x2="750" y2="440"/>
+      </g>
+
+      <!-- Service Registry (center top) -->
+      <rect x="320" y="30" width="260" height="80" rx="10" fill="rgba(255,45,120,0.08)" stroke="#ff2d78" stroke-width="1.5"/>
+      <text x="450" y="65" text-anchor="middle" fill="#ff2d78" font-size="14" font-weight="700">⬡ Service Registry</text>
+      <text x="450" y="85" text-anchor="middle" fill="#94a3b8" font-size="10">Central source of truth · Port 8500</text>
+      <circle cx="560" cy="45" r="5" fill="#ff2d78" opacity="0.6">
+        <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.5s" repeatCount="indefinite"/>
+        <animate attributeName="r" values="5;8;5" dur="1.5s" repeatCount="indefinite"/>
+      </circle>
+
+      <!-- Client Service (left) -->
+      <rect x="30" y="180" width="160" height="70" rx="10" fill="rgba(0,229,255,0.08)" stroke="#00e5ff" stroke-width="1.5"/>
+      <text x="110" y="211" text-anchor="middle" fill="#00e5ff" font-size="13" font-weight="700">Client Service</text>
+      <text x="110" y="229" text-anchor="middle" fill="#94a3b8" font-size="10">Requests service address</text>
+      <text x="110" y="243" text-anchor="middle" fill="#94a3b8" font-size="9">localhost:9000</text>
+
+      <!-- Load Balancer (center) -->
+      <rect x="340" y="195" width="220" height="70" rx="10" fill="rgba(255,193,7,0.08)" stroke="#ffc107" stroke-width="1.5"/>
+      <text x="450" y="225" text-anchor="middle" fill="#ffc107" font-size="13" font-weight="700">Load Balancer</text>
+      <text x="450" y="243" text-anchor="middle" fill="#94a3b8" font-size="10">Round Robin · Least Conn · Weighted</text>
+      <text x="450" y="258" text-anchor="middle" fill="#94a3b8" font-size="9">Strategy: round_robin (default)</text>
+
+      <!-- Services (right) -->
+      <!-- Order Service -->
+      <rect x="710" y="60" width="160" height="60" rx="10" fill="rgba(0,229,160,0.08)" stroke="#00e5a0" stroke-width="1.5"/>
+      <text x="790" y="88" text-anchor="middle" fill="#00e5a0" font-size="12" font-weight="700">Order Service</text>
+      <text x="790" y="106" text-anchor="middle" fill="#94a3b8" font-size="9">:9001 · HEALTHY</text>
+      <!-- User Service -->
+      <rect x="710" y="185" width="160" height="60" rx="10" fill="rgba(0,229,160,0.08)" stroke="#00e5a0" stroke-width="1.5"/>
+      <text x="790" y="213" text-anchor="middle" fill="#00e5a0" font-size="12" font-weight="700">User Service</text>
+      <text x="790" y="231" text-anchor="middle" fill="#94a3b8" font-size="9">:9002 · HEALTHY</text>
+      <!-- Payment Service -->
+      <rect x="710" y="310" width="160" height="60" rx="10" fill="rgba(0,229,160,0.08)" stroke="#00e5a0" stroke-width="1.5"/>
+      <text x="790" y="338" text-anchor="middle" fill="#00e5a0" font-size="12" font-weight="700">Payment Service</text>
+      <text x="790" y="356" text-anchor="middle" fill="#94a3b8" font-size="9">:9003 · HEALTHY</text>
+
+      <!-- ① Client → LB -->
+      <line x1="190" y1="215" x2="338" y2="225" stroke="#00e5ff" stroke-width="1.5" marker-end="url(#arrowCyan)" stroke-dasharray="5,3">
+        <animate attributeName="stroke-dashoffset" from="0" to="-16" dur="0.8s" repeatCount="indefinite"/>
+      </line>
+      <text x="263" y="207" text-anchor="middle" fill="#00e5ff" font-size="10">① Request</text>
+
+      <!-- ② LB → Registry (discover) -->
+      <line x1="430" y1="195" x2="410" y2="112" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,4" marker-end="url(#arrowPink)">
+        <animate attributeName="stroke-dashoffset" from="0" to="-16" dur="0.6s" repeatCount="indefinite"/>
+      </line>
+      <text x="395" y="158" text-anchor="middle" fill="#94a3b8" font-size="9">② Discover</text>
+
+      <!-- ③ Registry → LB (address) -->
+      <line x1="470" y1="112" x2="490" y2="195" stroke="#ff2d78" stroke-width="1" marker-end="url(#arrowPink)">
+      </line>
+      <text x="510" y="158" text-anchor="middle" fill="#ff2d78" font-size="9">③ Address</text>
+
+      <!-- Services → Registry (register/heartbeat) -->
+      <line x1="710" y1="90" x2="582" y2="75" stroke="#00e5a0" stroke-width="1" stroke-dasharray="3,3" marker-end="url(#arrowGreen)">
+        <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="1.2s" repeatCount="indefinite"/>
+      </line>
+      <line x1="710" y1="215" x2="582" y2="90" stroke="#00e5a0" stroke-width="1" stroke-dasharray="3,3" marker-end="url(#arrowGreen)">
+        <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="1.6s" repeatCount="indefinite"/>
+      </line>
+      <line x1="710" y1="340" x2="582" y2="100" stroke="#00e5a0" stroke-width="1" stroke-dasharray="3,3" marker-end="url(#arrowGreen)">
+        <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="2s" repeatCount="indefinite"/>
+      </line>
+      <text x="670" y="40" text-anchor="middle" fill="#00e5a0" font-size="9">Register / Heartbeat</text>
+
+      <!-- ④ LB → User Service (route) -->
+      <line x1="560" y1="228" x2="708" y2="215" stroke="#ffc107" stroke-width="2" marker-end="url(#arrowYellow)">
+        <animate attributeName="opacity" values="1;0.3;1" dur="1.2s" repeatCount="indefinite"/>
+      </line>
+      <text x="634" y="214" text-anchor="middle" fill="#ffc107" font-size="9">④ Route</text>
+
+      <!-- Legend -->
+      <rect x="20" y="380" width="860" height="45" rx="8" fill="rgba(255,255,255,0.02)"/>
+      <circle cx="46" cy="403" r="5" fill="#00e5ff" opacity="0.7"/>
+      <text x="56" y="407" fill="#94a3b8" font-size="9">① Client Request</text>
+      <line x1="150" y1="403" x2="170" y2="403" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="175" y="407" fill="#94a3b8" font-size="9">② Discovery</text>
+      <line x1="265" y1="403" x2="285" y2="403" stroke="#ff2d78" stroke-width="1.5"/>
+      <text x="290" y="407" fill="#94a3b8" font-size="9">③ Registry Response</text>
+      <line x1="420" y1="403" x2="440" y2="403" stroke="#ffc107" stroke-width="2"/>
+      <text x="445" y="407" fill="#94a3b8" font-size="9">④ Route to Service</text>
+      <line x1="545" y1="403" x2="565" y2="403" stroke="#00e5a0" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="570" y="407" fill="#94a3b8" font-size="9">Register / Heartbeat</text>
+    </svg>
+  </div>
+
+  <div style="margin-top:1.2rem; padding:1rem 1.4rem; background:rgba(0,229,255,0.05); border:1px solid rgba(0,229,255,0.15); border-radius:10px; font-size:0.84rem; color:var(--text-muted);" class="fade-up">
+    <strong style="color:var(--cyan);">Health Check Flow:</strong> Each service sends periodic heartbeats to the registry every 5 seconds. If a heartbeat is missed (15s timeout), the service is marked <span style="color:var(--pink);">UNHEALTHY</span> and auto-removed from the discovery pool.
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Workflow ── -->
+<section id="workflow">
+  <div class="section-label fade-up">How It Works</div>
+  <h2 class="fade-up">Service Discovery <span class="accent-green">Workflow</span></h2>
+  <div class="workflow-steps fade-up">
+    <div class="workflow-step">
+      <div class="step-num" style="background:rgba(0,229,255,0.15); color:var(--cyan); border:2px solid var(--cyan);">01</div>
+      <div class="step-body">
+        <h3 class="accent-cyan">Service Starts Up</h3>
+        <p>A new microservice instance launches and reads its own <code style="color:var(--cyan);">host/port/metadata</code> from config. A unique <code style="color:var(--cyan);">instance_id</code> is generated (e.g. <code style="color:var(--yellow);">order-service-a3f8b2c1</code>).</p>
+      </div>
+    </div>
+    <div class="workflow-step">
+      <div class="step-num" style="background:rgba(0,229,160,0.15); color:var(--green); border:2px solid var(--green);">02</div>
+      <div class="step-body">
+        <h3 class="accent-green">Registers with Registry</h3>
+        <p>The service calls <code style="color:var(--cyan);">POST /register</code> on the registry REST API. The registry stores its location and tags. A heartbeat thread starts immediately.</p>
+        <div class="code-block" style="margin-top:0.6rem; font-size:0.77rem;">
+          <span class="code-comment"># POST /register</span><br>
+          { <span class="code-string">"service_name"</span>: <span class="code-string">"order-service"</span>, <span class="code-string">"host"</span>: <span class="code-string">"127.0.0.1"</span>, <span class="code-string">"port"</span>: <span class="code-num">9001</span>, <span class="code-string">"weight"</span>: <span class="code-num">1</span> }
+        </div>
+      </div>
+    </div>
+    <div class="workflow-step">
+      <div class="step-num" style="background:rgba(255,193,7,0.15); color:var(--yellow); border:2px solid var(--yellow);">03</div>
+      <div class="step-body">
+        <h3 class="accent-yellow">Client Queries Registry</h3>
+        <p>A client service that needs to call <em>Order Service</em> sends a lookup request: <code style="color:var(--cyan);">GET /discover/order-service</code>. Optional strategy parameter overrides the default.</p>
+      </div>
+    </div>
+    <div class="workflow-step">
+      <div class="step-num" style="background:rgba(255,45,120,0.15); color:var(--pink); border:2px solid var(--pink);">04</div>
+      <div class="step-body">
+        <h3 class="accent-pink">Registry Returns Address</h3>
+        <p>The registry responds with a healthy instance address (IP + Port), applying the configured load balancing logic. Circuit breaker is checked before returning.</p>
+        <div class="code-block" style="margin-top:0.6rem; font-size:0.77rem;">
+          <span class="code-comment"># 200 OK</span><br>
+          { <span class="code-string">"host"</span>: <span class="code-string">"127.0.0.1"</span>, <span class="code-string">"port"</span>: <span class="code-num">9001</span>, <span class="code-string">"status"</span>: <span class="code-string">"HEALTHY"</span>, <span class="code-string">"address"</span>: <span class="code-string">"127.0.0.1:9001"</span> }
+        </div>
+      </div>
+    </div>
+    <div class="workflow-step">
+      <div class="step-num" style="background:rgba(168,85,247,0.15); color:var(--purple); border:2px solid var(--purple);">05</div>
+      <div class="step-body">
+        <h3 class="accent-purple">Direct Communication</h3>
+        <p>The client connects directly to the returned address. Future calls repeat the discovery step to always get the freshest, healthiest endpoint.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Load Balancing Interactive ── -->
+<section id="lb">
+  <div class="section-label fade-up">Load Balancing &amp; Fault Tolerance</div>
+  <h2 class="fade-up">Intelligent Traffic <span class="accent-yellow">Distribution</span></h2>
+
+  <div class="cards-grid fade-up" style="margin-bottom:2rem;">
+    <div class="card border-cyan">
+      <h3 class="accent-cyan">Round Robin</h3>
+      <p>Requests cycled sequentially across all instances. Simple and fair for homogeneous services with equal capacity.</p>
+    </div>
+    <div class="card border-green">
+      <h3 class="accent-green">Least Connections</h3>
+      <p>New request sent to instance with fewest active connections. Best for variable-duration tasks like DB queries.</p>
+    </div>
+    <div class="card border-yellow">
+      <h3 class="accent-yellow">Weighted Round Robin</h3>
+      <p>Instances given weight based on capacity. High-capacity nodes receive proportionally more traffic.</p>
+    </div>
+  </div>
+
+  <!-- Interactive LB Demo -->
+  <div class="lb-demo fade-up">
+    <div class="lb-demo-header">
+      <div style="font-weight:700; font-size:0.9rem;">Interactive Load Balancer Demo</div>
+      <div class="lb-tabs">
+        <button class="lb-tab active" onclick="setLBStrategy('round_robin', this)">Round Robin</button>
+        <button class="lb-tab" onclick="setLBStrategy('least_connections', this)">Least Conn</button>
+        <button class="lb-tab" onclick="setLBStrategy('weighted', this)">Weighted</button>
+      </div>
+    </div>
+    <div class="lb-instances" id="lb-instances">
+      <div class="lb-instance" id="inst-0" style="border-color:var(--cyan);">
+        <div class="inst-id">order-svc-1</div>
+        <div class="inst-load accent-cyan" id="load-0">0</div>
+        <div style="font-size:0.7rem; color:var(--text-muted);">requests</div>
+        <div class="load-bar"><div class="load-fill" id="lbar-0" style="width:0%;"></div></div>
+      </div>
+      <div class="lb-instance" id="inst-1" style="border-color:var(--green);">
+        <div class="inst-id">order-svc-2</div>
+        <div class="inst-load accent-green" id="load-1">0</div>
+        <div style="font-size:0.7rem; color:var(--text-muted);">requests</div>
+        <div class="load-bar"><div class="load-fill" id="lbar-1" style="width:0%;background:var(--green);"></div></div>
+      </div>
+      <div class="lb-instance" id="inst-2" style="border-color:var(--yellow);">
+        <div class="inst-id">order-svc-3</div>
+        <div class="inst-load accent-yellow" id="load-2">0</div>
+        <div style="font-size:0.7rem; color:var(--text-muted);">requests</div>
+        <div class="load-bar"><div class="load-fill" id="lbar-2" style="width:0%;background:var(--yellow);"></div></div>
+      </div>
+    </div>
+    <div style="display:flex; gap:0.8rem; align-items:center; flex-wrap:wrap;">
+      <button class="lb-send-btn" onclick="sendRequest()">Send Request →</button>
+      <button class="lb-send-btn" onclick="sendBurst()" style="border-color:var(--yellow); color:var(--yellow); background:rgba(255,193,7,0.1);">Send 10 Burst</button>
+      <button class="lb-send-btn" onclick="resetLB()" style="border-color:var(--pink); color:var(--pink); background:rgba(255,45,120,0.1);">Reset</button>
+      <span style="font-size:0.78rem; color:var(--text-muted);" id="lb-strategy-label">Strategy: Round Robin</span>
+    </div>
+    <div class="lb-log" id="lb-log" style="margin-top:0.8rem;"></div>
+  </div>
+
+  <!-- Circuit Breaker -->
+  <div style="margin-top:2.5rem;" class="fade-up">
+    <h3 style="margin-bottom:1rem;">Circuit Breaker State Machine</h3>
+    <div class="cb-states">
+      <div class="cb-state state-closed active" id="cb-closed">
+        <div class="cb-icon">🟢</div>
+        <div class="cb-name" style="color:var(--green);">CLOSED</div>
+        <div class="cb-desc">Normal operation. All requests pass through.</div>
+      </div>
+      <div class="cb-state state-open" id="cb-open" style="opacity:0.4;">
+        <div class="cb-icon">🔴</div>
+        <div class="cb-name" style="color:var(--pink);">OPEN</div>
+        <div class="cb-desc">Failure threshold reached. Requests blocked for 10s.</div>
+      </div>
+      <div class="cb-state state-half" id="cb-half" style="opacity:0.4;">
+        <div class="cb-icon">🟡</div>
+        <div class="cb-name" style="color:var(--yellow);">HALF-OPEN</div>
+        <div class="cb-desc">Probe mode. One request allowed to test recovery.</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:0.8rem; margin-top:0.8rem; flex-wrap:wrap;">
+      <button class="lb-send-btn" onclick="simulateCBFailure()">Simulate 3 Failures →</button>
+      <button class="lb-send-btn" onclick="simulateCBRecovery()" style="border-color:var(--green); color:var(--green); background:rgba(0,229,160,0.1);">Recover (timeout)</button>
+      <button class="lb-send-btn" onclick="resetCB()" style="border-color:var(--text-muted); color:var(--text-muted);">Reset</button>
+    </div>
+    <div class="code-block" style="margin-top:1rem;">
+      <span class="code-comment"># Circuit Breaker constants (registry_server.py)</span><br>
+      <span class="code-type">FAILURE_THRESHOLD</span> = <span class="code-num">3</span>&nbsp;&nbsp;<span class="code-comment"># opens after 3 consecutive failures</span><br>
+      <span class="code-type">RECOVERY_TIMEOUT</span>&nbsp; = <span class="code-num">10</span>&nbsp;&nbsp;<span class="code-comment"># seconds before HALF_OPEN probe</span>
+    </div>
+  </div>
+
+  <!-- Fault Tolerance -->
+  <div style="margin-top:2.5rem;" class="fade-up">
+    <h3 style="margin-bottom:1rem;">Fault Tolerance Mechanisms</h3>
+    <div class="cards-grid">
+      <div class="card border-pink">
+        <h3 class="accent-pink">Health Checks</h3>
+        <p>Registry pings <code style="color:var(--cyan);">/health</code> endpoint every N seconds. Non-responsive services are flagged as UNHEALTHY.</p>
+      </div>
+      <div class="card border-cyan">
+        <h3 class="accent-cyan">Heartbeat Mechanism</h3>
+        <p>Each service sends a heartbeat every 5s via <code style="color:var(--cyan);">POST /heartbeat/{svc}/{id}</code>. Missed heartbeats (15s) trigger deregistration.</p>
+      </div>
+      <div class="card border-yellow">
+        <h3 class="accent-yellow">Circuit Breaker</h3>
+        <p>Prevents repeated calls to a failing service. Opens circuit after threshold failures, transitions through CLOSED → OPEN → HALF-OPEN.</p>
+      </div>
+      <div class="card border-green">
+        <h3 class="accent-green">Auto Failover</h3>
+        <p>On instance failure, registry stops routing traffic to it. Remaining instances absorb load automatically via the load balancer.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── API Reference ── -->
+<section id="api">
+  <div class="section-label fade-up">REST API Reference</div>
+  <h2 class="fade-up">Registry <span class="accent-cyan">Endpoints</span></h2>
+  <p style="color:var(--text-muted); margin-bottom:1.5rem;" class="fade-up">The registry exposes a simple HTTP REST API. Base URL: <code style="color:var(--cyan);">http://127.0.0.1:8500</code></p>
+
+  <div class="api-wrapper fade-up">
+    <table class="api-table">
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Path</th>
+          <th>Description</th>
+          <th>Response</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="api-method method-get">GET</span></td>
+          <td><span class="api-path">/health</span></td>
+          <td>Registry health check</td>
+          <td><code style="color:var(--green); font-size:0.78rem;">{"status": "UP"}</code></td>
+        </tr>
+        <tr>
+          <td><span class="api-method method-post">POST</span></td>
+          <td><span class="api-path">/register</span></td>
+          <td>Register a service instance with metadata</td>
+          <td><code style="color:var(--cyan); font-size:0.78rem;">201 ServiceInstance</code></td>
+        </tr>
+        <tr>
+          <td><span class="api-method method-get">GET</span></td>
+          <td><span class="api-path">/discover/{service_name}</span></td>
+          <td>Discover a healthy instance (with LB)</td>
+          <td><code style="color:var(--cyan); font-size:0.78rem;">200 ServiceInstance | 404</code></td>
+        </tr>
+        <tr>
+          <td><span class="api-method method-post">POST</span></td>
+          <td><span class="api-path">/heartbeat/{svc}/{id}</span></td>
+          <td>Update last heartbeat timestamp</td>
+          <td><code style="color:var(--cyan); font-size:0.78rem;">{"ok": true}</code></td>
+        </tr>
+        <tr>
+          <td><span class="api-method method-delete">DELETE</span></td>
+          <td><span class="api-path">/deregister/{svc}/{id}</span></td>
+          <td>Deregister a service instance</td>
+          <td><code style="color:var(--cyan); font-size:0.78rem;">{"ok": true}</code></td>
+        </tr>
+        <tr>
+          <td><span class="api-method method-get">GET</span></td>
+          <td><span class="api-path">/services</span></td>
+          <td>List all registered services</td>
+          <td><code style="color:var(--cyan); font-size:0.78rem;">{ name: [instances] }</code></td>
+        </tr>
+        <tr>
+          <td><span class="api-method method-get">GET</span></td>
+          <td><span class="api-path">/stats</span></td>
+          <td>Registry stats, LB strategy, circuit breaker states</td>
+          <td><code style="color:var(--cyan); font-size:0.78rem;">{ total_services, ... }</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="code-block fade-up" style="margin-top:1.5rem;">
+    <span class="code-comment"># Quick Start</span><br>
+    <span class="code-comment"># 1. Start the registry</span><br>
+    python registry/registry_server.py --host 127.0.0.1 --port 8500 --lb round_robin<br><br>
+    <span class="code-comment"># 2. Start example services</span><br>
+    python services/example_services.py<br><br>
+    <span class="code-comment"># 3. Discover a service</span><br>
+    curl http://127.0.0.1:8500/discover/order-service<br><br>
+    <span class="code-comment"># 4. Check registry stats</span><br>
+    curl http://127.0.0.1:8500/stats
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Related Work ── -->
+<section id="related">
+  <div class="section-label fade-up">Related Work</div>
+  <h2 class="fade-up">Industry <span class="accent-purple">Comparison</span></h2>
+  <div class="related-grid fade-up">
+    <div class="related-card" style="border-top:3px solid var(--pink);">
+      <div class="tool-name accent-pink">Netflix Eureka</div>
+      <div class="tool-type">Client-Side Discovery</div>
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>Strengths</h4>
+          <ul>
+            <li>REST-based registry</li>
+            <li>Spring Boot integration</li>
+            <li>Self-preservation mode</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>Limitations</h4>
+          <ul>
+            <li>Java/JVM only</li>
+            <li>No built-in ACL</li>
+            <li>Limited cross-DC support</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="related-card" style="border-top:3px solid var(--yellow);">
+      <div class="tool-name accent-yellow">HashiCorp Consul</div>
+      <div class="tool-type">Multi-Feature Registry</div>
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>Strengths</h4>
+          <ul>
+            <li>Multi-datacenter support</li>
+            <li>Built-in KV store</li>
+            <li>Service mesh support</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>Limitations</h4>
+          <ul>
+            <li>Complex setup</li>
+            <li>Heavier resource usage</li>
+            <li>Learning curve</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="related-card" style="border-top:3px solid var(--cyan);">
+      <div class="tool-name accent-cyan">Apache ZooKeeper</div>
+      <div class="tool-type">Coordination Service</div>
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>Strengths</h4>
+          <ul>
+            <li>Strong consistency</li>
+            <li>Battle-tested</li>
+            <li>Leader election</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>Limitations</h4>
+          <ul>
+            <li>Not designed for discovery</li>
+            <li>Complex ops</li>
+            <li>Heavyweight</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="related-card" style="border-top:3px solid var(--green);">
+      <div class="tool-name accent-green">etcd</div>
+      <div class="tool-type">Distributed Key-Value</div>
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>Strengths</h4>
+          <ul>
+            <li>Used by Kubernetes</li>
+            <li>Fast &amp; consistent</li>
+            <li>Simple API</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>Limitations</h4>
+          <ul>
+            <li>Not a full registry</li>
+            <li>Manual TTL handling</li>
+            <li>Limited metadata</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Requirements ── -->
+<section id="requirements">
+  <div class="section-label fade-up">Requirements</div>
+  <h2 class="fade-up">Hardware &amp; Software <span class="accent-cyan">Stack</span></h2>
+  <div class="req-grid fade-up">
+    <div class="req-section">
+      <h3>⚙ Hardware Requirements</h3>
+      <div class="req-item">
+        <div class="req-item-name">Server Nodes</div>
+        <div class="req-item-val">Minimum 3 nodes for HA registry cluster (4 vCPU, 8GB RAM each)</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">Load Balancer HW</div>
+        <div class="req-item-val">Dedicated L4/L7 load balancer node or virtual appliance</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">Network</div>
+        <div class="req-item-val">Low-latency LAN (&lt;1ms) with 1Gbps+ bandwidth between nodes</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">Storage</div>
+        <div class="req-item-val">SSD-backed storage for fast registry reads/writes (50GB+)</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">DNS Server</div>
+        <div class="req-item-val">Internal DNS for service name resolution fallback</div>
+      </div>
+    </div>
+    <div class="req-section">
+      <h3>⚛ Software Requirements</h3>
+      <div class="req-item">
+        <div class="req-item-name">OS</div>
+        <div class="req-item-val">Ubuntu 22.04 LTS / Windows Server 2022</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">Containerization</div>
+        <div class="req-item-val">Docker 24+ &amp; Kubernetes 1.28+</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">Service Registry</div>
+        <div class="req-item-val">Consul 1.16 or Netflix Eureka (Spring Cloud)</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">Backend Framework</div>
+        <div class="req-item-val">Spring Boot 3.x / Node.js 20+ / Python 3.11+</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">Monitoring</div>
+        <div class="req-item-val">Prometheus + Grafana; ELK Stack for logs</div>
+      </div>
+      <div class="req-item">
+        <div class="req-item-name">API Gateway</div>
+        <div class="req-item-val">Kong or NGINX for external routing</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Outcomes ── -->
+<section id="outcomes">
+  <div class="section-label fade-up">Expected Outcomes</div>
+  <h2 class="fade-up">What We <span class="accent-green">Achieve</span></h2>
+  <div class="outcomes-grid fade-up">
+    <div class="outcome-card">
+      <div class="outcome-icon">✓</div>
+      <div class="outcome-body">
+        <h3 class="accent-green">Zero Hard-Coded IPs</h3>
+        <p>Services discover each other dynamically. No configuration changes needed when scaling up or down.</p>
+      </div>
+    </div>
+    <div class="outcome-card">
+      <div class="outcome-icon">↺</div>
+      <div class="outcome-body">
+        <h3 class="accent-cyan">Automatic Failover</h3>
+        <p>Failed services are instantly removed from discovery pool, ensuring clients always reach healthy endpoints.</p>
+      </div>
+    </div>
+    <div class="outcome-card">
+      <div class="outcome-icon">⬡</div>
+      <div class="outcome-body">
+        <h3 class="accent-yellow">Scalable Service Mesh</h3>
+        <p>New service instances auto-register and receive traffic within seconds of startup. Zero ops overhead.</p>
+      </div>
+    </div>
+    <div class="outcome-card">
+      <div class="outcome-icon">↓</div>
+      <div class="outcome-body">
+        <h3 class="accent-pink">Reduced Downtime</h3>
+        <p>Health-check-driven routing combined with circuit breakers minimizes cascading failures across services.</p>
+      </div>
+    </div>
+    <div class="outcome-card">
+      <div class="outcome-icon">⚡</div>
+      <div class="outcome-body">
+        <h3 class="accent-purple">Improved Resilience</h3>
+        <p>The system self-heals. Temporary failures are absorbed by the discovery mechanism automatically.</p>
+      </div>
+    </div>
+    <div class="outcome-card">
+      <div class="outcome-icon">◎</div>
+      <div class="outcome-body">
+        <h3 class="accent-cyan">Better Observability</h3>
+        <p>Centralized registry provides a single pane for tracking all active services and their health status via <code style="color:var(--cyan);">/stats</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ── Conclusion & Future ── -->
+<section id="conclusion">
+  <div class="section-label fade-up">Conclusion &amp; Future Scope</div>
+  <h2 class="fade-up">Where We Are &amp; <span class="accent-purple">Where We're Going</span></h2>
+
+  <div class="conclusion-box fade-up">
+    <p>
+      The Distributed Service Discovery System solves the critical challenge of dynamic service location in microservices architectures. By implementing a central registry with auto-registration, health monitoring, and intelligent load balancing, teams can build resilient, scalable systems without brittle hard-coded configurations. This approach is proven at scale by industry leaders including <strong style="color:var(--cyan);">Netflix</strong>, <strong style="color:var(--green);">Uber</strong>, and <strong style="color:var(--yellow);">Airbnb</strong>.
+    </p>
+  </div>
+
+  <div class="future-grid fade-up">
+    <div class="future-card" style="border-left-color:var(--cyan);">
+      <h3 class="accent-cyan">Service Mesh Integration</h3>
+      <p>Evolve to full service mesh (Istio/Linkerd) for mutual TLS, policy control, and deep observability across all service-to-service calls.</p>
+    </div>
+    <div class="future-card" style="border-left-color:var(--yellow);">
+      <h3 class="accent-yellow">AI-Based Routing</h3>
+      <p>Machine learning models to predict optimal routing based on historical latency, load patterns, and service performance metrics.</p>
+    </div>
+    <div class="future-card" style="border-left-color:var(--green);">
+      <h3 class="accent-green">Multi-Cloud Discovery</h3>
+      <p>Cross-cloud service discovery for hybrid deployments spanning AWS, GCP, and Azure — unified registry across providers.</p>
+    </div>
+    <div class="future-card" style="border-left-color:var(--pink);">
+      <h3 class="accent-pink">Edge Computing Support</h3>
+      <p>Extend discovery to edge nodes and IoT environments with lightweight registry agents designed for constrained environments.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── Footer ── -->
+<footer>
+  <div style="color:var(--cyan); font-weight:700; font-size:1.1rem; margin-bottom:0.5rem;">⬡ Distributed Service Discovery System</div>
+  <div class="footer-names">
+    <span class="footer-name">Soumya Jain</span>
+    <span class="footer-name">Reet Khilwani</span>
+    <span class="footer-name">Himanshu Sinner</span>
+    <span class="footer-name">Varad Pal</span>
+  </div>
+  <p>Microservices Architecture · Service Registry · Dynamic Discovery · Load Balancing · Fault Tolerance</p>
+</footer>
+
+<script>
+// ── Live Registry Widget ──
+const services = [
+  { name: 'order-service',   id: 'a3f8b2c1', host: '127.0.0.1', port: 9001, status: 'HEALTHY',   hb: 5 },
+  { name: 'user-service',    id: 'b7d4e5f2', host: '127.0.0.1', port: 9002, status: 'HEALTHY',   hb: 5 },
+  { name: 'payment-service', id: 'c2a9d1e8', host: '127.0.0.1', port: 9003, status: 'HEALTHY',   hb: 5 },
+  { name: 'order-service',   id: 'f1c3a4b9', host: '127.0.0.1', port: 9004, status: 'HEALTHY',   hb: 5 },
+];
+
+function renderRegistry() {
+  const container = document.getElementById('registry-rows');
+  container.innerHTML = services.map(s => `
+    <div class="registry-service-row">
+      <div>
+        <div class="svc-name">${s.name}</div>
+        <div class="svc-info">${s.host}:${s.port} · ${s.id.substring(0,8)}</div>
+      </div>
+      <span class="svc-status ${s.status === 'HEALTHY' ? 'status-healthy' : 'status-unhealthy'}">
+        ${s.status === 'HEALTHY' ? '● ' : '✗ '}${s.status}
+      </span>
+    </div>
+  `).join('');
+}
+
+// Simulate random heartbeat behavior
+setInterval(() => {
+  services.forEach(s => {
+    s.hb -= 1;
+    if (s.hb <= 0) {
+      if (s.status === 'HEALTHY' && Math.random() < 0.15) {
+        s.status = 'UNHEALTHY';
+        s.hb = 4;
+      } else {
+        s.status = 'HEALTHY';
+        s.hb = 4 + Math.floor(Math.random() * 3);
+      }
+    }
+  });
+  renderRegistry();
+}, 1500);
+
+renderRegistry();
+
+// ── Load Balancer Demo ──
+let lbStrategy = 'round_robin';
+let rrIndex = 0;
+const loads = [0, 0, 0];
+const colors = ['var(--cyan)', 'var(--green)', 'var(--yellow)'];
+
+function setLBStrategy(strategy, btn) {
+  lbStrategy = strategy;
+  document.querySelectorAll('.lb-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  const labels = { round_robin: 'Round Robin', least_connections: 'Least Connections', weighted: 'Weighted Round Robin' };
+  document.getElementById('lb-strategy-label').textContent = 'Strategy: ' + labels[strategy];
+}
+
+function pickInstance() {
+  if (lbStrategy === 'round_robin') {
+    const idx = rrIndex % 3;
+    rrIndex++;
+    return idx;
+  } else if (lbStrategy === 'least_connections') {
+    return loads.indexOf(Math.min(...loads));
+  } else {
+    // weighted: inst-0 weight=1, inst-1 weight=2, inst-2 weight=3
+    const pool = [0,1,1,2,2,2];
+    return pool[rrIndex++ % pool.length];
+  }
+}
+
+function sendRequest() {
+  const idx = pickInstance();
+  loads[idx]++;
+
+  // Highlight
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById('inst-' + i);
+    el.classList.remove('active-route');
+    el.style.borderColor = colors[i].replace('var(', '').replace(')', '');
+  }
+  const activeEl = document.getElementById('inst-' + idx);
+  activeEl.classList.add('active-route');
+
+  // Update counts
+  const total = loads.reduce((a,b) => a+b, 0);
+  for (let i = 0; i < 3; i++) {
+    document.getElementById('load-' + i).textContent = loads[i];
+    const pct = total > 0 ? Math.round(loads[i]/total*100) : 0;
+    document.getElementById('lbar-' + i).style.width = pct + '%';
+  }
+
+  // Log
+  const log = document.getElementById('lb-log');
+  const names = ['order-svc-1', 'order-svc-2', 'order-svc-3'];
+  const ports = [9001, 9002, 9003];
+  const now = new Date().toLocaleTimeString('en', {hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  log.innerHTML = `<span style="color:var(--cyan);">[${now}]</span> → Routed to <strong>${names[idx]}</strong> (127.0.0.1:${ports[idx]}) | Total: ${total+1}<br>` + log.innerHTML;
+
+  setTimeout(() => activeEl.classList.remove('active-route'), 800);
+}
+
+function sendBurst() {
+  let i = 0;
+  const t = setInterval(() => { sendRequest(); if(++i >= 10) clearInterval(t); }, 120);
+}
+
+function resetLB() {
+  loads.fill(0); rrIndex = 0;
+  for (let i = 0; i < 3; i++) {
+    document.getElementById('load-' + i).textContent = '0';
+    document.getElementById('lbar-' + i).style.width = '0%';
+  }
+  document.getElementById('lb-log').innerHTML = '';
+}
+
+// ── Circuit Breaker ──
+let cbState = 'CLOSED';
+
+function setCBState(state) {
+  cbState = state;
+  const states = ['closed', 'open', 'half'];
+  const names  = ['CLOSED', 'OPEN',   'HALF-OPEN'];
+  states.forEach((s, i) => {
+    const el = document.getElementById('cb-' + s);
+    el.classList.remove('active');
+    el.style.opacity = '0.4';
+  });
+  const map = { CLOSED: 'closed', OPEN: 'open', 'HALF-OPEN': 'half' };
+  const el = document.getElementById('cb-' + map[state]);
+  el.classList.add('active');
+  el.style.opacity = '1';
+}
+
+function simulateCBFailure() {
+  setCBState('OPEN');
+}
+
+function simulateCBRecovery() {
+  if (cbState === 'OPEN') {
+    setCBState('HALF-OPEN');
+    setTimeout(() => setCBState('CLOSED'), 1500);
+  }
+}
+
+function resetCB() { setCBState('CLOSED'); }
+
+// ── Scroll animations ──
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+
+// Init CB display
+setCBState('CLOSED');
+</script>
+</body>
+</html>
